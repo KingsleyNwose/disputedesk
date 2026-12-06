@@ -1,0 +1,6 @@
+# Pinned so eval score changes come from our changes, not silent library upgrades.
+anthropic==2.17.0          # Claude API client
+python-dotenv==1.2.4       # loads ANTHROPIC_API_KEY from .env
+pypdf==7.2.0               # extracts text from rulebook PDFs
+sentence-transformers==6.3.0  # free local embeddings (bge-small); pulls in PyTorch
+chromadb==1.5.9            # local file-based vector store

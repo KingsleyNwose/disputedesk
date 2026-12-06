@@ -1,0 +1,22 @@
+# --- Secrets: never commit ---
+.env
+.streamlit/secrets.toml
+
+# --- Python environment and build junk (machine-specific, rebuildable) ---
+.venv/
+__pycache__/
+*.pyc
+
+# --- Third-party copyrighted rulebooks: download yourself, see README ---
+data/raw/
+
+# Chunks are verbatim rulebook text, so same copyright rule. Keep the folder.
+data/processed/*
+!data/processed/.gitkeep
+
+# Local vector database (rebuilt by src/ingest.py)
+chroma/
+
+# --- OS clutter ---
+.DS_Store
+Thumbs.db
