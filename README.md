@@ -43,6 +43,15 @@ pip install -r requirements.txt
 copy .env.example .env   # paste your Anthropic API key here (only needed for answer generation, not steps 2–5)
 ```
 
+## Run ingest (step 2)
+
+```powershell
+python src/ingest.py             # chunk both rulebooks, embed locally, store in chroma/
+python src/ingest.py --no-embed  # chunk only, write data/processed/chunks.jsonl (for checking chunking)
+```
+
+Each chunk is one rule section (Visa: one `ID#` rule; Mastercard: one bookmarked section), split into parts of ≤280 words when long, so it fits the embedding model's 512-token limit. Every chunk carries a citation such as `Visa Rules §11.8.4.1, ID# 0030245 (24 October 2026, p.701)`. Rebuilds from scratch on every run. No API key needed.
+
 ## Source documents (not included)
 
 The rulebooks are third-party copyrighted documents, so this repo doesn't include them. Download the public versions yourself and put the PDFs in `data/raw/` with these exact filenames. All eval results in this repo were measured against these editions:
