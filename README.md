@@ -14,7 +14,7 @@ The main deliverable is the **eval report**: measured retrieval quality, answer 
 
 ## Status
 
-Step 1 done: project skeleton and source documents. No RAG code yet.
+Steps 1–3 done: skeleton, ingest (4,187 chunks) and local search. Next: the labelled test set.
 
 ## Roadmap
 
@@ -22,8 +22,8 @@ The first phase runs entirely offline, with **no API key and no paid calls**. Em
 
 | Step | What | Needs API key? |
 |---|---|---|
-| 2 | **Ingest**: extract PDF text, split into chunks by rule section, embed locally (`BAAI/bge-small-en-v1.5`), store in ChromaDB | No |
-| 3 | **Retrieve**: search the store for the rule sections most relevant to a dispute notice | No |
+| 2 ✅ | **Ingest**: extract PDF text, split into chunks by rule section, embed locally (`BAAI/bge-small-en-v1.5`), store in ChromaDB | No |
+| 3 ✅ | **Retrieve**: search the store for the rule sections most relevant to a dispute notice | No |
 | 4 | **Test set**: synthetic dispute notices with labelled network, reason code, deadline, evidence and rule section in `evals/test_cases.jsonl` | No |
 | 5 | **Retrieval evals**: hit rate @k and MRR against the labelled sections, results logged by version in `evals/results/` | No |
 
@@ -51,6 +51,14 @@ python src/ingest.py --no-embed  # chunk only, write data/processed/chunks.jsonl
 ```
 
 Each chunk is one rule section (Visa: one `ID#` rule; Mastercard: one bookmarked section), split into parts of ≤280 words when long, so it fits the embedding model's 512-token limit. Every chunk carries a citation such as `Visa Rules §11.8.4.1, ID# 0030245 (24 October 2026, p.701)`. Rebuilds from scratch on every run. No API key needed.
+
+## Search (step 3)
+
+```powershell
+python src/retrieve.py "Cardholder paid for merchandise that was never delivered" --k 5 --network visa
+```
+
+Returns the top k *distinct* rule sections (parts of the same section are merged), each with a similarity score and citation. `--network visa|mastercard` restricts results to one rulebook. Runs offline; about 0.05 s per search after a few seconds of loading. From Python: `from retrieve import search`.
 
 ## Source documents (not included)
 

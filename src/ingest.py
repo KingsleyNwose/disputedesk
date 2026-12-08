@@ -51,6 +51,11 @@ def clean(line):
     return line.replace("\xa0", " ").strip()
 
 
+def shorten(s, n):
+    """Cut s to at most n characters at a word boundary."""
+    return s if len(s) <= n else s[:n].rsplit(" ", 1)[0] + "…"
+
+
 def norm(s):
     """Lowercase letters and digits only, for fuzzy heading matching."""
     return re.sub(r"[^a-z0-9]", "", s.lower())
@@ -80,20 +85,19 @@ VISA_FOOTER = re.compile(
     r"^(Visa Core Rules and Visa Product and Service Rules|Visa Core Rules|Visa Product and Service Rules"
     r"|\d{1,2} \w+ \d{4} Visa Public \d+|© \d{4}.\d{4} Visa\. All Rights Reserved\.)$"
 )
-VISA_CHAPTER = re.compile(r"^\d{1,2} [A-Z][A-Za-z ,&()/-]+$")  # e.g. "11 Dispute Resolution"
-
-
-def visa_pages(reader, start_page):
+def visa_pages(reader, start_page, chapter_names):
     """Yield (page_number, chapter, lines) with the footer removed.
 
     The footer block (part, chapter, document title, "<date> Visa Public <n>", copyright) sits in the
     last ~6 extracted lines, but its order varies by chapter, so match each line by pattern.
+    The chapter must be a real top-level bookmark title, so footnotes like "2 This does not apply..."
+    are never mistaken for a chapter.
     """
     for i in range(start_page - 1, len(reader.pages)):
         lines = [clean(l) for l in (reader.pages[i].extract_text() or "").splitlines()]
         lines = [l for l in lines if l]
         body, tail = lines[:-7], lines[-7:]
-        chapter = next((l for l in tail if VISA_CHAPTER.match(l)), "")
+        chapter = next((l for l in tail if l in chapter_names), "")
         tail = [l for l in tail if not VISA_FOOTER.match(l) and l != chapter]
         yield i + 1, chapter, [l for l in body + tail if not DOT_LEADER.search(l)]
 
@@ -123,15 +127,22 @@ VISA_ID = re.compile(r"^ID#\s*(\d{7})")
 
 
 def visa_sections(reader, cfg):
-    """One section per Visa rule: text up to each 'ID# nnnnnnn' marker, under the latest numbered heading."""
+    """One section per Visa rule: text up to each 'ID# nnnnnnn' marker, under the latest numbered heading.
+
+    Unnumbered parts (Appendix A, Glossary) have no headings; each block there is labelled by its
+    first line, which is the glossary term or requirement name.
+    """
+    chapter_names = {t for d, _, t in read_outline(reader) if d == 0}
     sections = []
     heading_num, heading_title, chapter = "", "", ""
     buf, buf_start = [], None
     pending_wrap = False
 
-    for page, page_chapter, lines in visa_pages(reader, cfg["start_page"]):
-        chapter = page_chapter or chapter
-        chap_num = chapter.split(" ")[0] if chapter else ""
+    for page, page_chapter, lines in visa_pages(reader, cfg["start_page"], chapter_names):
+        if page_chapter and page_chapter != chapter:
+            chapter = page_chapter
+            heading_num, heading_title = "", ""  # never carry a heading across chapters
+        chap_num = chapter.split(" ")[0] if chapter[:1].isdigit() else ""
         for line in lines:
             if pending_wrap:
                 pending_wrap = False
@@ -148,10 +159,13 @@ def visa_sections(reader, cfg):
             m = VISA_ID.match(line)
             if m:
                 if buf:
+                    # Numbered chapters: latest heading. Appendix/Glossary: the block's first line (the term).
+                    path = f"{heading_num} {heading_title}".strip() if chap_num \
+                        else f"{chapter}: {shorten(buf[0], 60)}"
                     sections.append({
-                        "doc": "visa", "chapter": chapter, "section_num": heading_num,
+                        "doc": "visa", "chapter": chapter, "section_num": heading_num if chap_num else "",
                         "section_id": f"ID# {m.group(1)}",
-                        "section_path": f"{heading_num} {heading_title}".strip(),
+                        "section_path": path,
                         "page_start": buf_start, "page_end": page, "lines": buf,
                     })
                 buf, buf_start = [], None
@@ -268,7 +282,8 @@ def format_citation(chunk):
     pages = f"p.{chunk['page_start']}" if chunk["page_start"] == chunk["page_end"] \
         else f"pp.{chunk['page_start']}-{chunk['page_end']}"
     if chunk["doc"] == "visa":
-        ref = f"§{chunk['section_num']}, {chunk['section_id']}" if chunk["section_num"] else chunk["section_id"]
+        ref = f"§{chunk['section_num']}, {chunk['section_id']}" if chunk["section_num"] \
+            else f"{chunk['section_path']}, {chunk['section_id']}"  # e.g. "Glossary: Acquiring Identifier"
         return f"Visa Rules {ref} ({chunk['edition']}, {pages})"
     levels = chunk["section_path"].split(" > ")[1:]  # drop the chapter name
     # Keep the level that names the reason code (if any), plus the last two levels.
