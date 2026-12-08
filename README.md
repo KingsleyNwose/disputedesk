@@ -92,8 +92,16 @@ python evals/check_test_cases.py   # validate labels against current chunks; wri
 v2 and v3 were designed by studying misses on the 25 dev cases, so dev scores may be optimistic. `evals/test_cases_holdout.jsonl` is a **held-out set** used only to check versions fairly after the fact:
 
 - **15 cases drafted by Claude** (H01–H15): 6 Visa, 5 Mastercard, 4 should-abstain; 7 plain-language. They deliberately include **conditions not in the dev set** (Visa 10.2, 12.3, 13.4, 13.5; Mastercard 4871, Transaction Did Not Complete, Currency Errors), reworded repeats, and different abstain types (JCB, a non-existent Mastercard code, a legal-advice question, a notice with only a reference number). Maximum word overlap with any dev notice is 0.29.
-- **7 written by the project owner** (K01–K07, notice text verbatim; labels drafted from the rule text): all plain-language, most without the network named in the text, two in Naira (testing Mastercard's two-business-day window for Nigeria domestic transactions), one deliberately ambiguous Visa case (13.1 vs 13.6), and two refusals (Amex, a bank-transfer query).
+- **58 written by the project owner** (K01–K58, notice text verbatim; labels drafted from the rule text, with the owner's own guess kept alongside each): all plain-language, mostly without the network named in the text, and mostly in Naira. They cover hard real-world edges: partial delivery, refunds sent but not received, repeat disputes, pending vs settled amounts, first-party misuse (family members, employees), account takeover, preselected add-ons and auto-renewals, plus refusals (Amex, bank-transfer traces).
+- **Total: 73 cases** (65 in scope, 8 should-refuse); 64 scored for retrieval.
 - Labels follow the same method as the dev set, set from headings **without using the search engine or the v3 structure code**, and are human-reviewed before they count.
+- **Nigeria domestic deadlines:** both networks give **2 business days**, not 30/45 calendar days (Visa §11.3.2 fn 2 and §11.3.3 fn 4; Mastercard's second-presentment time frames). Naira cases carry this deadline as an explicit assumption.
+
+**Answer-key format additions** (backward compatible; the dev set re-scores identically):
+- `expected_family` may list **two acceptable reason codes** where the facts genuinely support both (9 cases, e.g. a refund withheld after a return: 13.6 or 13.3). Used for real ambiguity only, not near-miss guesses.
+- `general_sections`: **general rules** that also count as a correct strict answer, e.g. §11.3.1 "An Issuer must not initiate a Dispute for the same Transaction more than once" for a repeat dispute, and §11.5.1 dispute-amount rules for partial-delivery cases.
+- `retrieval_scored: false`: cases where **no reason code is the right answer** (e.g. charged at registration under disclosed terms). They stay in the set for the later answer-quality and "I don't know" evals.
+- The eval adds slices **by author** (Claude vs owner) and **network named in the text vs not**.
 
 **Rules:** the holdout is not run until it's complete and reviewed; its results go to `evals/results/holdout/` with their own `summary_holdout.csv`; and they are **never used to design changes**. Version A will be re-created from the v1 commit (`b89f08b`) in a separate copy of the repo so all five versions can be compared on the same cases.
 

@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "evals"))
 
-from check_test_cases import in_family  # noqa: E402  (same matching rule as the label validator)
+from check_test_cases import families, in_any_family, is_scored, strict_targets  # noqa: E402  (same rules as the validator)
 from ingest import EMBED_MODEL  # noqa: E402
 from retrieve import search  # noqa: E402
 
@@ -82,7 +82,8 @@ def network_for(config, case):
 def run_retrieval(retriever, expand=2):
     label = f"twostep-{expand}" if retriever == "twostep" else retriever
     cases = [json.loads(l) for l in CASES.open(encoding="utf-8") if l.strip()]
-    in_scope = [c for c in cases if c["in_scope"] and c["review"] in ("approved", "corrected")]
+    in_scope = [c for c in cases if is_scored(c) and c["review"] in ("approved", "corrected")]
+    unscored = [c["id"] for c in cases if c["in_scope"] and not is_scored(c)]
     abstain = [c for c in cases if not c["in_scope"]]
     chunker_version = json.loads(CHUNKS.open(encoding="utf-8").readline())["chunker_version"]
     t0 = time.time()
@@ -93,15 +94,18 @@ def run_retrieval(retriever, expand=2):
         for case in in_scope:
             net = network_for(config, case)
             results = search(case["notice"], k=K, network=net, retriever=retriever, expand=expand)
-            fam = first_rank(results, lambda r: r["doc"] == case["network"] and in_family(r, case["expected_family"]))
-            strict = first_rank(results, lambda r: r["section_id"] in case["expected_sections"])
-            # Reason code @1: is the first reason-code family in the results the labelled one?
+            targets = strict_targets(case)
+            fam = first_rank(results, lambda r: r["doc"] == case["network"] and in_any_family(r, case))
+            strict = first_rank(results, lambda r: r["section_id"] in targets)
+            # Reason code @1: is the first reason-code family in the results an acceptable one?
             first_family = next((r["family"] for r in results if r["family"]), None)
             fam_ranks.append(fam)
             strict_ranks.append(strict)
             rows.append({"config": config, "id": case["id"], "network": case["network"], "style": case["style"],
+                         "author": "owner" if case["id"].startswith("K") else "claude",
+                         "network_named": "named" if detect_network(case["notice"]) else "not named",
                          "filter": net, "family_rank": fam, "strict_rank": strict,
-                         "reason_code_top1": first_family == case["expected_family"],
+                         "reason_code_top1": first_family in families(case),
                          "top1_score": results[0]["score"] if results else None,
                          "top5": [f"[{r['source']}] {r['citation']}" for r in results[:5]]})
         metrics[config] = {"n": len(in_scope), "family": score(fam_ranks), "strict": score(strict_ranks),
@@ -119,7 +123,7 @@ def run_retrieval(retriever, expand=2):
     run = {"eval": "retrieval", "case_file": CASES.name,
            "date": datetime.now().isoformat(timespec="seconds"), "commit": git_commit(),
            "chunker_version": chunker_version, "retriever": label, "embed_model": EMBED_MODEL, "k": K,
-           "n_in_scope": len(in_scope), "seconds": round(time.time() - t0, 1),
+           "n_in_scope": len(in_scope), "unscored_in_scope": unscored, "seconds": round(time.time() - t0, 1),
            "metrics": metrics, "abstain_preview": abstain_preview, "per_case": per_case}
     save(run)
     report(run)
@@ -127,7 +131,7 @@ def run_retrieval(retriever, expand=2):
 
 def breakdown(rows):
     out = {}
-    for key in ("network", "style"):
+    for key in ("network", "style", "author", "network_named"):
         for val in sorted({r[key] for r in rows}):
             sub = [r for r in rows if r[key] == val]
             out[f"{key}={val}"] = {"n": len(sub),

@@ -41,6 +41,28 @@ def in_family(chunk, family):
     return chunk["section_path"].startswith(family)
 
 
+def families(case):
+    """Acceptable reason-code families for a case: expected_family may be one string or a list
+    (first = primary), for notices whose facts genuinely support two reason codes."""
+    fam = case.get("expected_family")
+    return [] if fam is None else [fam] if isinstance(fam, str) else list(fam)
+
+
+def in_any_family(chunk, case):
+    return any(in_family(chunk, f) for f in families(case))
+
+
+def is_scored(case):
+    """Retrieval-scored: in scope, has a reason code, and not marked retrieval_scored=false
+    (e.g. a notice with no valid dispute basis, kept for answer-level evals only)."""
+    return bool(case.get("in_scope")) and case.get("retrieval_scored", True) and bool(families(case))
+
+
+def strict_targets(case):
+    """Section ids that count as a strict hit: the expected sections plus any general rules."""
+    return set(case.get("expected_sections", [])) | set(case.get("general_sections", []))
+
+
 def load_jsonl(path):
     return [json.loads(line) for line in path.open(encoding="utf-8") if line.strip()]
 
@@ -64,16 +86,22 @@ def main():
         for field in REQUIRED:
             if field not in case:
                 errors.append(f"{cid}: missing field '{field}'")
-        if case.get("in_scope"):
+        if is_scored(case):
             if not case.get("expected_sections"):
                 errors.append(f"{cid}: in-scope case has no expected_sections")
-            if not any(in_family(c, case["expected_family"]) for c in chunks if c["doc"] == case["network"]):
-                errors.append(f"{cid}: expected_family not found in chunks: {case['expected_family']}")
+            for fam in families(case):
+                if not any(in_family(c, fam) for c in chunks if c["doc"] == case["network"]):
+                    errors.append(f"{cid}: expected_family not found in chunks: {fam}")
             for sid in case.get("expected_sections", []):
                 if sid not in by_section:
                     errors.append(f"{cid}: expected section not found in chunks: {sid}")
-                elif not in_family(by_section[sid], case["expected_family"]):
-                    errors.append(f"{cid}: expected section is outside its family: {sid}")
+                elif not in_any_family(by_section[sid], case):
+                    errors.append(f"{cid}: expected section is outside its families: {sid}")
+            for sid in case.get("general_sections", []):
+                if sid not in by_section:
+                    errors.append(f"{cid}: general section not found in chunks: {sid}")
+        elif case.get("in_scope") and case.get("retrieval_scored", True):
+            errors.append(f"{cid}: in-scope case has no expected_family (set retrieval_scored=false if intended)")
 
     # ---- independence from the dev set (only when checking another file)
     dev_path = ROOT / "evals" / "test_cases.jsonl"
@@ -89,10 +117,21 @@ def main():
                 errors.append(f"{case.get('id')}: notice is a near-copy of dev case {closest['id']} (overlap {ov:.2f})")
         worst = max((word_overlap(c.get("notice", ""), d["notice"]) for c in cases for d in dev), default=0)
         print(f"max word overlap with any dev notice: {worst:.2f} (near-copy threshold {NEAR_COPY})")
+        # Within the file: report (not fail) pairs of near-identical notices.
+        pairs = [(a["id"], b["id"], word_overlap(a["notice"], b["notice"]))
+                 for i, a in enumerate(cases) for b in cases[i + 1:]]
+        close = [p for p in pairs if p[2] >= NEAR_COPY]
+        top = max(pairs, key=lambda p: p[2], default=None)
+        if top:
+            print(f"max word overlap between two cases in this file: {top[2]:.2f} ({top[0]} vs {top[1]})"
+                  + (f" — {len(close)} pair(s) at or above {NEAR_COPY}: {close}" if close else ""))
 
     # ---- summary
     count = collections.Counter
-    print(f"{len(cases)} cases | in scope {sum(c['in_scope'] for c in cases)} | abstain {sum(not c['in_scope'] for c in cases)}")
+    print(f"{len(cases)} cases | in scope {sum(c['in_scope'] for c in cases)} | abstain {sum(not c['in_scope'] for c in cases)}"
+          f" | retrieval-scored {sum(is_scored(c) for c in cases)}"
+          f" | multi-family {sum(len(families(c)) > 1 for c in cases)}"
+          f" | with general rules {sum(bool(c.get('general_sections')) for c in cases)}")
     print("by network:", dict(count(str(c["network"]) for c in cases)))
     print("by style:  ", dict(count(c["style"] for c in cases)))
     print("by review: ", dict(count(c["review"] for c in cases)))
@@ -116,18 +155,32 @@ def write_review(cases, by_section):
     for c in cases:
         out += [f"## {c.get('id')} · {c.get('network') or 'no network'} · {c.get('reason_code') or '—'} · "
                 f"{c.get('style')} · review: {c.get('review')}", "", f"> {c.get('notice')}", ""]
+        if c.get("owner_guess"):
+            out.append(f"- **Kingsley's guess:** {c['owner_guess']}"
+                       + (" *(should refuse)*" if c.get("owner_refuse") else ""))
         if not c.get("in_scope"):
             out += [f"- **Expected behaviour:** abstain / out of scope. {c.get('notes', '')}", ""]
             continue
         d = c["response_deadline"]
-        out += [f"- **Condition:** {c['condition_name']}",
+        out += [f"- **Label:** {c.get('reason_code') or 'no reason code'}: {c.get('condition_name') or '—'}",
                 f"- **Response deadline:** {d['days']} {d.get('unit', 'calendar days')} from {d['from']}"
                 + (f" → **{d['date']}**  " if d.get("date") else " (no date in the notice)  "),
-                f"  _{d['citation']}_",
-                "- **Required evidence (any one, unless stated):**"]
+                f"  _{d['citation']}_"]
+        if d.get("assumption"):
+            out.append(f"  ⚠️ Assumption: {d['assumption']}")
+        out.append("- **Required evidence (any one, unless stated):**")
         out += [f"  - {e}" for e in c["required_evidence"]]
-        out += [f"- **Family (lenient match):** `{c['expected_family']}`", "- **Expected sections (strict match):**"]
-        for sid in c["expected_sections"]:
+        if not is_scored(c):
+            out += ["- **Retrieval:** not scored (no reason code is the right answer); kept for answer-level evals."]
+            if c.get("notes"):
+                out.append(f"- **Notes:** {c['notes']}")
+            out.append("")
+            continue
+        fams = families(c)
+        out.append(f"- **Family (lenient match):** `{fams[0]}`" if len(fams) == 1 else
+                   "- **Families (lenient match, any of):** " + " · ".join(f"`{f}`" for f in fams))
+        out.append("- **Expected sections (strict match):**")
+        for sid in c["expected_sections"] + c.get("general_sections", []):
             ch = by_section.get(sid)
             if ch is None:
                 out.append(f"  - ❌ NOT FOUND: {sid}")
