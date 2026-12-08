@@ -106,7 +106,9 @@ v2 and v3 were designed by studying misses on the 25 dev cases, so dev scores ma
 
   At the retrieval stage only `answer` (retrieval metrics) and `refuse` (refusal check) cases are scored; `clarify`, `partial_refuse` and `safety_refuse` need a generated answer and are kept for the answer-generation evals. Where they involve a genuine Visa or Mastercard dispute, the underlying reason code is recorded for those evals.
 - Labels follow the same method as the dev set, set from headings **without using the search engine or the v3 structure code**, and are human-reviewed before they count.
-- **Nigeria domestic deadlines:** both networks give **2 business days**, not 30/45 calendar days (Visa §11.3.2 fn 2 and §11.3.3 fn 4; Mastercard's second-presentment time frames). Naira cases carry this deadline as an explicit assumption.
+- **Nigeria domestic deadlines:** the 39 Naira cases carry a **conditional deadline** that the answer must state with its condition, not as a single number:
+  - *Visa:* 2 business days for a **Domestic Transaction** (glossary pp.865, 911: the card's issuer is in the country where the merchant outlet is), per §11.3.2 Table 11-2 footnote 2 (p.677) and §11.3.3 Table 11-3 footnote 4 (p.680); otherwise 30 calendar days.
+  - *Mastercard:* "within two-business days" for a **Nigeria domestic transaction (per Mastercard)** in each Chapter 2 second-presentment time frame, with no start point stated; otherwise 45 calendar days. **Open citation:** the Chargeback Guide doesn't define "domestic"; it points to the Mastercard Rules' Definitions chapter, which isn't in this corpus.
 
 **Answer-key format additions** (backward compatible; the dev set re-scores identically):
 - `expected_family` may list **two acceptable reason codes** where the facts genuinely support both (9 cases, e.g. a refund withheld after a return: 13.6 or 13.3). Used for real ambiguity only, not near-miss guesses.

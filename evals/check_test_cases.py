@@ -190,7 +190,15 @@ def write_review(cases, by_section):
             continue
         d = c.get("response_deadline")
         out.append(f"- **Label:** {c.get('reason_code') or 'no reason code'}: {c.get('condition_name') or '—'}")
-        if d:
+        if d and d.get("conditional"):
+            out.append("- **Response deadline (conditional):**")
+            for o in d["options"]:
+                start = f" from {o['from']}" if o.get("from") else " (start point not stated in the rules)"
+                out += [f"  - **{o['condition']}:** {o['days']} {o['unit']}{start}  ", f"    _{o['citation']}_"]
+                if o.get("open_citation"):
+                    out.append(f"    ⚠️ {o['open_citation']}")
+            out.append(f"  - *Pass rule:* {d['pass_rule']}")
+        elif d:
             out += [f"- **Response deadline:** {d['days']} {d.get('unit', 'calendar days')} from {d['from']}"
                     + (f" → **{d['date']}**  " if d.get("date") else " (no date in the notice)  "),
                     f"  _{d['citation']}_"]
