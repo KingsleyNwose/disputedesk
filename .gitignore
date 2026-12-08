@@ -17,8 +17,8 @@ data/processed/*
 # Local vector database (rebuilt by src/ingest.py)
 chroma/
 
-# Generated review sheet (contains short rulebook snippets)
-evals/test_cases_review.md
+# Generated review sheets (contain short rulebook snippets)
+evals/*_review.md
 
 # --- OS clutter ---
 .DS_Store

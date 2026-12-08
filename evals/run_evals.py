@@ -5,6 +5,7 @@ Usage:
     python evals/run_evals.py --retriever twostep --expand 1
     python evals/run_evals.py --retriever hybrid           # v2, for comparison
     python evals/run_evals.py --retriever dense            # v1, for comparison
+    python evals/run_evals.py --holdout ...                # held-out set: only when complete; never design from it
 
 Retrieval eval: for each in-scope test case, search with the notice text and score whether a correct
 section is returned, at two levels (family = right reason code area, strict = exact sections the
@@ -115,7 +116,8 @@ def run_retrieval(retriever, expand=2):
     abstain_preview = {"in_scope_top1": summary_stats(top1_in), "abstain_top1": summary_stats(top1_out),
                        "abstain_cases": {c["id"]: s for c, s in zip(abstain, top1_out)}}
 
-    run = {"eval": "retrieval", "date": datetime.now().isoformat(timespec="seconds"), "commit": git_commit(),
+    run = {"eval": "retrieval", "case_file": CASES.name,
+           "date": datetime.now().isoformat(timespec="seconds"), "commit": git_commit(),
            "chunker_version": chunker_version, "retriever": label, "embed_model": EMBED_MODEL, "k": K,
            "n_in_scope": len(in_scope), "seconds": round(time.time() - t0, 1),
            "metrics": metrics, "abstain_preview": abstain_preview, "per_case": per_case}
@@ -152,7 +154,8 @@ def git_commit():
 def save(run):
     RESULTS.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M")
-    path = RESULTS / f"retrieval_{stamp}_{run['chunker_version']}_{run['retriever']}.json"
+    tag = "_holdout" if "holdout" in run["case_file"] else ""
+    path = RESULTS / f"retrieval{tag}_{stamp}_{run['chunker_version']}_{run['retriever']}.json"
     path.write_text(json.dumps(run, indent=2, ensure_ascii=False), encoding="utf-8")
 
     cols = ["date", "commit", "chunker_version", "retriever", "config", "n"] + \
@@ -214,8 +217,25 @@ def main():
     ap.add_argument("--retrieval", action="store_true", help="run the retrieval eval (default)")
     ap.add_argument("--retriever", choices=("twostep", "hybrid", "dense"), default="twostep")
     ap.add_argument("--expand", type=int, default=2, help="twostep only: reason-code families to expand")
+    ap.add_argument("--holdout", action="store_true",
+                    help="evaluate the held-out set (only after it is complete; never use results for design)")
     args = ap.parse_args()
+    if args.holdout:
+        use_holdout()
     run_retrieval(args.retriever, args.expand)
+
+
+def use_holdout():
+    """Point the eval at the held-out set, with results kept apart from dev results.
+
+    Rules for this set: run it only once its cases are complete and reviewed, and never use its
+    results to design changes. It exists to compare versions fairly after the fact.
+    """
+    global CASES, RESULTS, SUMMARY
+    CASES = ROOT / "evals" / "test_cases_holdout.jsonl"
+    RESULTS = ROOT / "evals" / "results" / "holdout"
+    SUMMARY = RESULTS / "summary_holdout.csv"
+    print("HOLDOUT RUN: results go to evals/results/holdout/ and must not be used to design changes.")
 
 
 if __name__ == "__main__":

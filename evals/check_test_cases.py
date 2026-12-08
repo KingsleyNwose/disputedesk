@@ -1,12 +1,15 @@
-"""Validate evals/test_cases.jsonl against the current chunks, and write a human review sheet.
+"""Validate a test-case file against the current chunks, and write a human review sheet.
 
 Usage:
-    python evals/check_test_cases.py
+    python evals/check_test_cases.py                                  # dev set
+    python evals/check_test_cases.py evals/test_cases_holdout.jsonl   # held-out set
 
 Checks every case has the required fields, and that every expected_family and expected_sections id
 exists in data/processed/chunks.jsonl (so labels can't silently go stale when chunking changes).
-Writes evals/test_cases_review.md (gitignored: it contains short rulebook snippets).
-No API calls.
+For any file other than the dev set, also warns about notices that are near-copies of dev notices
+and about ids that clash with dev ids.
+Writes <file>_review.md next to the file (gitignored: it contains short rulebook snippets).
+No API calls, and no search: validating a held-out file never runs the system it will grade.
 """
 
 import collections
@@ -23,6 +26,12 @@ REQUIRED = ["id", "notice", "network", "reason_code", "condition_name", "style",
             "response_deadline", "required_evidence", "expected_family", "expected_sections", "label_method",
             "review", "notes"]
 SNIPPET_WORDS = 20
+NEAR_COPY = 0.5  # word-set overlap (Jaccard) above which a notice counts as a near-copy of a dev notice
+
+
+def word_overlap(a, b):
+    wa, wb = set(a.lower().split()), set(b.lower().split())
+    return len(wa & wb) / len(wa | wb) if wa | wb else 0.0
 
 
 def in_family(chunk, family):
@@ -37,6 +46,10 @@ def load_jsonl(path):
 
 
 def main():
+    global CASES, REVIEW
+    if len(sys.argv) > 1:
+        CASES = Path(sys.argv[1]).resolve()
+        REVIEW = CASES.with_name(CASES.stem + "_review.md")
     cases, chunks = load_jsonl(CASES), load_jsonl(CHUNKS)
     by_section = {}
     for c in chunks:
@@ -61,6 +74,21 @@ def main():
                     errors.append(f"{cid}: expected section not found in chunks: {sid}")
                 elif not in_family(by_section[sid], case["expected_family"]):
                     errors.append(f"{cid}: expected section is outside its family: {sid}")
+
+    # ---- independence from the dev set (only when checking another file)
+    dev_path = ROOT / "evals" / "test_cases.jsonl"
+    if CASES.resolve() != dev_path.resolve() and dev_path.exists():
+        dev = load_jsonl(dev_path)
+        dev_ids = {d["id"] for d in dev}
+        for case in cases:
+            if case.get("id") in dev_ids:
+                errors.append(f"{case['id']}: id also used in the dev set")
+            closest = max(dev, key=lambda d: word_overlap(case.get("notice", ""), d["notice"]))
+            ov = word_overlap(case.get("notice", ""), closest["notice"])
+            if ov >= NEAR_COPY:
+                errors.append(f"{case.get('id')}: notice is a near-copy of dev case {closest['id']} (overlap {ov:.2f})")
+        worst = max((word_overlap(c.get("notice", ""), d["notice"]) for c in cases for d in dev), default=0)
+        print(f"max word overlap with any dev notice: {worst:.2f} (near-copy threshold {NEAR_COPY})")
 
     # ---- summary
     count = collections.Counter
