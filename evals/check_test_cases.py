@@ -121,7 +121,8 @@ def write_review(cases, by_section):
             continue
         d = c["response_deadline"]
         out += [f"- **Condition:** {c['condition_name']}",
-                f"- **Response deadline:** {d['days']} calendar days from {d['from']} → **{d['date']}**  ",
+                f"- **Response deadline:** {d['days']} {d.get('unit', 'calendar days')} from {d['from']}"
+                + (f" → **{d['date']}**  " if d.get("date") else " (no date in the notice)  "),
                 f"  _{d['citation']}_",
                 "- **Required evidence (any one, unless stated):**"]
         out += [f"  - {e}" for e in c["required_evidence"]]

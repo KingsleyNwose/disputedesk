@@ -92,7 +92,7 @@ python evals/check_test_cases.py   # validate labels against current chunks; wri
 v2 and v3 were designed by studying misses on the 25 dev cases, so dev scores may be optimistic. `evals/test_cases_holdout.jsonl` is a **held-out set** used only to check versions fairly after the fact:
 
 - **15 cases drafted by Claude** (H01–H15): 6 Visa, 5 Mastercard, 4 should-abstain; 7 plain-language. They deliberately include **conditions not in the dev set** (Visa 10.2, 12.3, 13.4, 13.5; Mastercard 4871, Transaction Did Not Complete, Currency Errors), reworded repeats, and different abstain types (JCB, a non-existent Mastercard code, a legal-advice question, a notice with only a reference number). Maximum word overlap with any dev notice is 0.29.
-- **About 10 more written by the project owner** (K01…), still to be added.
+- **7 written by the project owner** (K01–K07, notice text verbatim; labels drafted from the rule text): all plain-language, most without the network named in the text, two in Naira (testing Mastercard's two-business-day window for Nigeria domestic transactions), one deliberately ambiguous Visa case (13.1 vs 13.6), and two refusals (Amex, a bank-transfer query).
 - Labels follow the same method as the dev set, set from headings **without using the search engine or the v3 structure code**, and are human-reviewed before they count.
 
 **Rules:** the holdout is not run until it's complete and reviewed; its results go to `evals/results/holdout/` with their own `summary_holdout.csv`; and they are **never used to design changes**. Version A will be re-created from the v1 commit (`b89f08b`) in a separate copy of the repo so all five versions can be compared on the same cases.
