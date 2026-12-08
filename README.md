@@ -14,7 +14,7 @@ The main deliverable is the **eval report**: measured retrieval quality, answer 
 
 ## Status
 
-Steps 1–3 done: skeleton, ingest (4,187 chunks) and local search. Step 4: 30-case test set drafted, under review. Next: retrieval evals.
+Steps 1–5 done: skeleton, ingest (4,187 chunks), local search, a 30-case human-approved test set, and the baseline retrieval eval. Next: first retrieval improvement, measured before/after.
 
 ## Roadmap
 
@@ -24,8 +24,8 @@ The first phase runs entirely offline, with **no API key and no paid calls**. Em
 |---|---|---|
 | 2 ✅ | **Ingest**: extract PDF text, split into chunks by rule section, embed locally (`BAAI/bge-small-en-v1.5`), store in ChromaDB | No |
 | 3 ✅ | **Retrieve**: search the store for the rule sections most relevant to a dispute notice | No |
-| 4 | **Test set**: synthetic dispute notices with labelled network, reason code, deadline, evidence and rule section in `evals/test_cases.jsonl` | No |
-| 5 | **Retrieval evals**: hit rate @k and MRR against the labelled sections, results logged by version in `evals/results/` | No |
+| 4 ✅ | **Test set**: synthetic dispute notices with labelled network, reason code, deadline, evidence and rule section in `evals/test_cases.jsonl` | No |
+| 5 ✅ | **Retrieval evals**: hit rate @k and MRR against the labelled sections, results logged by version in `evals/results/` | No |
 
 Design rule for this phase: nothing in steps 2–5 imports the Anthropic client or reads `.env`, so they all run on a machine with no key. The first run of step 2 downloads the open-source embedding model (~130 MB) from Hugging Face; after that everything is local.
 
@@ -80,6 +80,36 @@ Labels were drafted from the rule text (looked up by heading, never via the sear
 ```powershell
 python evals/check_test_cases.py   # validate labels against current chunks; writes evals/test_cases_review.md
 ```
+
+## Retrieval eval (step 5)
+
+```powershell
+python evals/run_evals.py   # ~20 s, no API key; writes evals/results/retrieval_<date>_<chunker>.json and appends summary.csv
+```
+
+The query is each notice's text as written; we check the top 10 distinct sections. **Family** = right reason-code area found; **strict** = an exact section the merchant needs (response requirements / invalid-dispute grounds / second-presentment branch). **hit@k** = share of cases with a correct section in the top k; **MRR** rewards ranking it high (1st = 1, 2nd = ½ …).
+
+### Baseline: chunker `v1-section`, 25 in-scope cases
+
+| Network filter | Family hit@5 | Family MRR | Strict hit@5 | Strict MRR |
+|---|---|---|---|---|
+| none | 0.72 | 0.55 | 0.44 | 0.22 |
+| detected from notice text (keyword, no LLM) | **0.80** | **0.61** | **0.52** | **0.29** |
+| oracle (labelled network) | 0.80 | 0.61 | 0.52 | 0.29 |
+
+| Slice (detected filter) | n | Family hit@5 | Strict hit@5 |
+|---|---|---|---|
+| Visa | 14 | 0.93 | 0.71 |
+| Mastercard | 11 | 0.64 | 0.27 |
+| Explicit notices | 15 | 0.93 | 0.67 |
+| Described (plain-language) notices | 10 | 0.60 | 0.30 |
+
+**What the baseline says:**
+1. **A free keyword network filter is worth +8 points** and matches a perfect detector on this set, so no LLM is needed for network detection yet. (Caveat: these notices name the network fairly often; real ones may not.)
+2. **Search finds the right reason code far more often than the exact merchant rule** (0.80 vs 0.52). Notices describe the cardholder's complaint, which matches the issuer-side text ("Dispute Reasons", "Issuer Chargeback") better than the merchant-side response rules. The response rules sit at a fixed place under each reason code, so they could be looked up from the structure once the reason code is found instead of hoping search ranks them.
+3. **Mastercard is the weak spot** (strict 0.27). Three causes are visible in the misses: near-identical rules in other chapters (Single Message System, US-domestic, compliance) outrank the main chapter; sibling sub-types of 4853 get confused (Not Provided vs Not as Described); and some chunks start a few lines early because of the heading bug noted in step 4.
+4. **Plain-language notices are much harder** (strict 0.30 vs 0.67), e.g. "paid in cash at the hotel" lands on the ATM *Non-Receipt of Cash* rule.
+5. **Abstention preview:** the top-1 similarity of should-abstain notices (0.71–0.75) overlaps in-scope ones (0.72–0.88), so a score threshold alone can't produce "I don't know". Abstention needs explicit rules, e.g. an unsupported network or unknown reason code.
 
 ## Source documents (not included)
 

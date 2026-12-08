@@ -1,0 +1,4 @@
+date,commit,chunker_version,config,n,fam_hit@1,fam_hit@3,fam_hit@5,fam_hit@10,fam_mrr,strict_hit@1,strict_hit@3,strict_hit@5,strict_hit@10,strict_mrr
+2026-12-08T12:01:00,dfb3d10,v1-section,none,25,0.44,0.72,0.72,0.72,0.553,0.12,0.28,0.44,0.48,0.224
+2026-12-08T12:01:00,dfb3d10,v1-section,detected,25,0.48,0.8,0.8,0.8,0.613,0.16,0.4,0.52,0.56,0.287
+2026-12-08T12:01:00,dfb3d10,v1-section,oracle,25,0.48,0.8,0.8,0.8,0.613,0.16,0.4,0.52,0.56,0.287

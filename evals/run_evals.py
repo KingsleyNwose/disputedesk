@@ -1,1 +1,189 @@
-"""Run the eval suite against evals/test_cases.jsonl and write results to evals/results/."""
+"""Run the eval suite against evals/test_cases.jsonl and write results to evals/results/.
+
+Usage:
+    python evals/run_evals.py              # retrieval eval (default; no API key needed)
+    python evals/run_evals.py --retrieval
+
+Retrieval eval: for each in-scope test case, search with the notice text and score whether a correct
+section is returned, at two levels (family = right reason code area, strict = exact sections the
+merchant needs), under three network-filter configurations (none / detected / oracle).
+"""
+
+import argparse
+import csv
+import json
+import re
+import statistics
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "evals"))
+
+from check_test_cases import in_family  # noqa: E402  (same matching rule as the label validator)
+from ingest import EMBED_MODEL  # noqa: E402
+from retrieve import search  # noqa: E402
+
+CASES = ROOT / "evals" / "test_cases.jsonl"
+CHUNKS = ROOT / "data" / "processed" / "chunks.jsonl"
+RESULTS = ROOT / "evals" / "results"
+SUMMARY = RESULTS / "summary.csv"
+K = 10
+KS = (1, 3, 5, 10)
+CONFIGS = ("none", "detected", "oracle")
+
+
+# ------------------------------------------------------------------ metrics
+
+def hit_at(ranks, k):
+    """Share of cases whose first correct result is at rank <= k (rank None = not found in top K)."""
+    return sum(1 for r in ranks if r is not None and r <= k) / len(ranks) if ranks else 0.0
+
+
+def mrr(ranks):
+    """Mean reciprocal rank: 1/rank of the first correct result, 0 if not found."""
+    return sum(1 / r for r in ranks if r is not None) / len(ranks) if ranks else 0.0
+
+
+def first_rank(results, is_correct):
+    return next((r["rank"] for r in results if is_correct(r)), None)
+
+
+def score(ranks):
+    return {**{f"hit@{k}": round(hit_at(ranks, k), 3) for k in KS}, "mrr": round(mrr(ranks), 3)}
+
+
+# ----------------------------------------------------------------- network
+
+def detect_network(text):
+    """Network named in the notice text, or None if neither or both are named. No LLM."""
+    visa = bool(re.search(r"\bvisa\b", text, re.I))
+    mc = bool(re.search(r"\b(mastercard|maestro)\b", text, re.I))
+    return "visa" if visa and not mc else "mastercard" if mc and not visa else None
+
+
+def network_for(config, case):
+    if config == "none":
+        return None
+    if config == "detected":
+        return detect_network(case["notice"])
+    return case["network"] if case["network"] in ("visa", "mastercard") else None  # oracle
+
+
+# --------------------------------------------------------------- retrieval
+
+def run_retrieval():
+    cases = [json.loads(l) for l in CASES.open(encoding="utf-8") if l.strip()]
+    in_scope = [c for c in cases if c["in_scope"] and c["review"] in ("approved", "corrected")]
+    abstain = [c for c in cases if not c["in_scope"]]
+    chunker_version = json.loads(CHUNKS.open(encoding="utf-8").readline())["chunker_version"]
+    t0 = time.time()
+
+    per_case, metrics = [], {}
+    for config in CONFIGS:
+        fam_ranks, strict_ranks, rows = [], [], []
+        for case in in_scope:
+            net = network_for(config, case)
+            results = search(case["notice"], k=K, network=net)
+            fam = first_rank(results, lambda r: r["doc"] == case["network"] and in_family(r, case["expected_family"]))
+            strict = first_rank(results, lambda r: r["section_id"] in case["expected_sections"])
+            fam_ranks.append(fam)
+            strict_ranks.append(strict)
+            rows.append({"config": config, "id": case["id"], "network": case["network"], "style": case["style"],
+                         "filter": net, "family_rank": fam, "strict_rank": strict,
+                         "top1_score": results[0]["score"] if results else None,
+                         "top5": [r["citation"] for r in results[:5]]})
+        metrics[config] = {"n": len(in_scope), "family": score(fam_ranks), "strict": score(strict_ranks),
+                           "breakdown": breakdown(rows)}
+        per_case += rows
+
+    # Abstention preview: how confident is search on cases that should get "I don't know"?
+    top1_in = [r["top1_score"] for r in per_case if r["config"] == "none"]
+    top1_out = [search(c["notice"], k=1)[0]["score"] for c in abstain]
+    abstain_preview = {"in_scope_top1": summary_stats(top1_in), "abstain_top1": summary_stats(top1_out),
+                       "abstain_cases": {c["id"]: s for c, s in zip(abstain, top1_out)}}
+
+    run = {"eval": "retrieval", "date": datetime.now().isoformat(timespec="seconds"), "commit": git_commit(),
+           "chunker_version": chunker_version, "embed_model": EMBED_MODEL, "k": K,
+           "n_in_scope": len(in_scope), "seconds": round(time.time() - t0, 1),
+           "metrics": metrics, "abstain_preview": abstain_preview, "per_case": per_case}
+    save(run)
+    report(run)
+
+
+def breakdown(rows):
+    out = {}
+    for key in ("network", "style"):
+        for val in sorted({r[key] for r in rows}):
+            sub = [r for r in rows if r[key] == val]
+            out[f"{key}={val}"] = {"n": len(sub),
+                                   "family_hit@5": round(hit_at([r["family_rank"] for r in sub], 5), 3),
+                                   "strict_hit@5": round(hit_at([r["strict_rank"] for r in sub], 5), 3),
+                                   "strict_mrr": round(mrr([r["strict_rank"] for r in sub]), 3)}
+    return out
+
+
+def summary_stats(xs):
+    return {"min": round(min(xs), 3), "median": round(statistics.median(xs), 3), "max": round(max(xs), 3)} if xs else {}
+
+
+def git_commit():
+    try:
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True,
+                              text=True, check=True).stdout.strip()
+    except Exception:
+        return "unknown"
+
+
+# ------------------------------------------------------------------ output
+
+def save(run):
+    RESULTS.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M")
+    path = RESULTS / f"retrieval_{stamp}_{run['chunker_version']}.json"
+    path.write_text(json.dumps(run, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    cols = ["date", "commit", "chunker_version", "config", "n"] + \
+           [f"fam_hit@{k}" for k in KS] + ["fam_mrr"] + [f"strict_hit@{k}" for k in KS] + ["strict_mrr"]
+    new = not SUMMARY.exists()
+    with SUMMARY.open("a", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        if new:
+            w.writerow(cols)
+        for config, m in run["metrics"].items():
+            w.writerow([run["date"], run["commit"], run["chunker_version"], config, m["n"]]
+                       + [m["family"][f"hit@{k}"] for k in KS] + [m["family"]["mrr"]]
+                       + [m["strict"][f"hit@{k}"] for k in KS] + [m["strict"]["mrr"]])
+    print(f"wrote {path.relative_to(ROOT)} and appended to {SUMMARY.relative_to(ROOT)}")
+
+
+def report(run):
+    print(f"\nRetrieval eval | {run['n_in_scope']} cases | chunker {run['chunker_version']} | commit {run['commit']} "
+          f"| {run['seconds']}s\n")
+    head = f"{'config':<9} {'level':<7}" + "".join(f"{'hit@' + str(k):>8}" for k in KS) + f"{'MRR':>8}"
+    print(head + "\n" + "-" * len(head))
+    for config, m in run["metrics"].items():
+        for level in ("family", "strict"):
+            s = m[level]
+            print(f"{config:<9} {level:<7}" + "".join(f"{s[f'hit@{k}']:>8.2f}" for k in KS) + f"{s['mrr']:>8.2f}")
+    print("\nBreakdown (config = detected):")
+    for k, v in run["metrics"]["detected"]["breakdown"].items():
+        print(f"  {k:<20} n={v['n']:<3} family_hit@5={v['family_hit@5']:.2f}  strict_hit@5={v['strict_hit@5']:.2f}"
+              f"  strict_MRR={v['strict_mrr']:.2f}")
+    a = run["abstain_preview"]
+    print(f"\nAbstention preview, top-1 similarity: in-scope {a['in_scope_top1']} | should-abstain {a['abstain_top1']}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--retrieval", action="store_true", help="run the retrieval eval (default)")
+    ap.parse_args()
+    run_retrieval()
+
+
+if __name__ == "__main__":
+    main()
