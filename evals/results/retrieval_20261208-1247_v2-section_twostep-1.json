@@ -1,0 +1,1516 @@
+{
+  "eval": "retrieval",
+  "date": "2026-12-08T12:47:36",
+  "commit": "85442e5",
+  "chunker_version": "v2-section",
+  "retriever": "twostep-1",
+  "embed_model": "BAAI/bge-small-en-v1.5",
+  "k": 10,
+  "n_in_scope": 25,
+  "seconds": 17.9,
+  "metrics": {
+    "none": {
+      "n": 25,
+      "family": {
+        "hit@1": 0.64,
+        "hit@3": 0.68,
+        "hit@5": 0.84,
+        "hit@10": 1.0,
+        "mrr": 0.715
+      },
+      "strict": {
+        "hit@1": 0.64,
+        "hit@3": 0.64,
+        "hit@5": 0.68,
+        "hit@10": 0.84,
+        "mrr": 0.673
+      },
+      "reason_code@1": 0.64,
+      "breakdown": {
+        "network=mastercard": {
+          "n": 11,
+          "family_hit@5": 0.818,
+          "strict_hit@5": 0.636,
+          "strict_mrr": 0.577
+        },
+        "network=visa": {
+          "n": 14,
+          "family_hit@5": 0.857,
+          "strict_hit@5": 0.714,
+          "strict_mrr": 0.748
+        },
+        "style=described": {
+          "n": 10,
+          "family_hit@5": 0.7,
+          "strict_hit@5": 0.5,
+          "strict_mrr": 0.531
+        },
+        "style=explicit": {
+          "n": 15,
+          "family_hit@5": 0.933,
+          "strict_hit@5": 0.8,
+          "strict_mrr": 0.767
+        }
+      }
+    },
+    "detected": {
+      "n": 25,
+      "family": {
+        "hit@1": 0.72,
+        "hit@3": 0.76,
+        "hit@5": 0.92,
+        "hit@10": 1.0,
+        "mrr": 0.781
+      },
+      "strict": {
+        "hit@1": 0.72,
+        "hit@3": 0.72,
+        "hit@5": 0.76,
+        "hit@10": 0.88,
+        "mrr": 0.743
+      },
+      "reason_code@1": 0.72,
+      "breakdown": {
+        "network=mastercard": {
+          "n": 11,
+          "family_hit@5": 0.818,
+          "strict_hit@5": 0.727,
+          "strict_mrr": 0.666
+        },
+        "network=visa": {
+          "n": 14,
+          "family_hit@5": 1.0,
+          "strict_hit@5": 0.786,
+          "strict_mrr": 0.804
+        },
+        "style=described": {
+          "n": 10,
+          "family_hit@5": 0.8,
+          "strict_hit@5": 0.6,
+          "strict_mrr": 0.624
+        },
+        "style=explicit": {
+          "n": 15,
+          "family_hit@5": 1.0,
+          "strict_hit@5": 0.867,
+          "strict_mrr": 0.823
+        }
+      }
+    },
+    "oracle": {
+      "n": 25,
+      "family": {
+        "hit@1": 0.72,
+        "hit@3": 0.76,
+        "hit@5": 0.92,
+        "hit@10": 1.0,
+        "mrr": 0.781
+      },
+      "strict": {
+        "hit@1": 0.72,
+        "hit@3": 0.72,
+        "hit@5": 0.76,
+        "hit@10": 0.88,
+        "mrr": 0.743
+      },
+      "reason_code@1": 0.72,
+      "breakdown": {
+        "network=mastercard": {
+          "n": 11,
+          "family_hit@5": 0.818,
+          "strict_hit@5": 0.727,
+          "strict_mrr": 0.666
+        },
+        "network=visa": {
+          "n": 14,
+          "family_hit@5": 1.0,
+          "strict_hit@5": 0.786,
+          "strict_mrr": 0.804
+        },
+        "style=described": {
+          "n": 10,
+          "family_hit@5": 0.8,
+          "strict_hit@5": 0.6,
+          "strict_mrr": 0.624
+        },
+        "style=explicit": {
+          "n": 15,
+          "family_hit@5": 1.0,
+          "strict_hit@5": 0.867,
+          "strict_mrr": 0.823
+        }
+      }
+    }
+  },
+  "abstain_preview": {
+    "in_scope_top1": {
+      "min": 0.719,
+      "median": 0.781,
+      "max": 0.88
+    },
+    "abstain_top1": {
+      "min": 0.709,
+      "median": 0.738,
+      "max": 0.753
+    },
+    "abstain_cases": {
+      "A01": 0.7379,
+      "A02": 0.7504,
+      "A03": 0.7526,
+      "A04": 0.709,
+      "A05": 0.7191
+    }
+  },
+  "per_case": [
+    {
+      "config": "none",
+      "id": "V01",
+      "network": "visa",
+      "style": "explicit",
+      "filter": null,
+      "family_rank": 7,
+      "strict_rank": 7,
+      "reason_code_top1": false,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Digital Goods Purchase of USD/EUR 25 or Less > Acquirer Second Presentment (13 May 2025, p.215)",
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Acquirer Second Presentment > Purchase controls offered (13 May 2025, pp.215-216)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Digital Goods Purchase of USD/EUR 25 or Less > Issuer Chargeback (13 May 2025, pp.213-214)",
+        "[search] Mastercard Chargeback Guide: No Cardholder Authorization (Message Reason Code 4837/37) > No Cardholder Authorization > Issuer Chargeback (13 May 2025, pp.418-420)",
+        "[search] Mastercard Chargeback Guide: Issuer Submission of a Pre-arbitration Case > Change of Reason Code to a Questionable Merchant Audit Program Chargeback (13 May 2025, pp.567-570)"
+      ]
+    },
+    {
+      "config": "none",
+      "id": "V02",
+      "network": "visa",
+      "style": "described",
+      "filter": null,
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.8.5.6, ID# 0030257 (24 October 2026, pp.713-716)",
+        "[structure] Visa Rules §11.8.5.3, ID# 0030254 (24 October 2026, pp.706-712)",
+        "[search] Visa Rules §11.11.2.5, ID# 0030317 (24 October 2026, pp.756-759)",
+        "[search] Visa Rules §11.10.5.5, ID# 0030306 (24 October 2026, pp.746-747)",
+        "[search] Visa Rules §11.11.8.5, ID# 0030353 (24 October 2026, pp.791-794)"
+      ]
+    },
+    {
+      "config": "none",
+      "id": "V03",
+      "network": "visa",
+      "style": "explicit",
+      "filter": null,
+      "family_rank": 3,
+      "strict_rank": 6,
+      "reason_code_top1": false,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.8.5.6, ID# 0030257 (24 October 2026, pp.713-716)",
+        "[structure] Visa Rules §11.8.5.3, ID# 0030254 (24 October 2026, pp.706-712)",
+        "[search] Visa Rules §11.8.4.4, ID# 0030248 (24 October 2026, p.703)",
+        "[search] Visa Rules §11.5.3, ID# 0030219 (24 October 2026, pp.683-684)",
+        "[search] Visa Rules §11.8.5.4, ID# 0030255 (24 October 2026, p.712)"
+      ]
+    },
+    {
+      "config": "none",
+      "id": "V04",
+      "network": "visa",
+      "style": "explicit",
+      "filter": null,
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.8.2.6, ID# 0030238 (24 October 2026, pp.696-697)",
+        "[structure] Visa Rules §11.8.2.3, ID# 0030235 (24 October 2026, pp.693-694)",
+        "[search] Visa Rules §11.8.2.1, ID# 0030233 (24 October 2026, pp.692-693)",
+        "[search] Visa Rules §11.8.3.1, ID# 0030239 (24 October 2026, p.697)",
+        "[search] Visa Rules §11.8.2.4, ID# 0030236 (24 October 2026, p.695)"
+      ]
+    },
+    {
+      "config": "none",
+      "id": "V05",
+      "network": "visa",
+      "style": "explicit",
+      "filter": null,
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.9.2.6, ID# 0030269 (24 October 2026, pp.722-723)",
+        "[structure] Visa Rules §11.9.2.3, ID# 0030267 (24 October 2026, p.721)",
+        "[search] Visa Rules §11.9.2.1, ID# 0030265 (24 October 2026, p.720)",
+        "[search] Visa Rules §11.9.2.4, ID# 0030268 (24 October 2026, pp.721-722)",
+        "[search] Visa Rules §11.9.2.2, ID# 0030266 (24 October 2026, p.721)"
+      ]
+    },
+    {
+      "config": "none",
+      "id": "V06",
+      "network": "visa",
+      "style": "described",
+      "filter": null,
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.9.3.6, ID# 0030274 (24 October 2026, pp.727-728)",
+        "[structure] Visa Rules §11.9.3.3, ID# 0030272 (24 October 2026, pp.725-726)",
+        "[search] Visa Rules §11.9.3.1, ID# 0030270 (24 October 2026, pp.723-724)",
+        "[search] Visa Rules §11.9.3.4, ID# 0030273 (24 October 2026, p.726)",
+        "[search] Visa Rules §11.9.3.5, ID# 0031082 (24 October 2026, p.727)"
+      ]
+    },
+    {
+      "config": "none",
+      "id": "V07",
+      "network": "visa",
+      "style": "explicit",
+      "filter": null,
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.10.4.6, ID# 0030301 (24 October 2026, pp.742-743)",
+        "[structure] Visa Rules §11.10.4.3, ID# 0030298 (24 October 2026, pp.740-741)",
+        "[search] Visa Rules §11.10.4.4, ID# 0030299 (24 October 2026, p.741)",
+        "[search] Visa Rules §11.10.4.1, ID# 0030296 (24 October 2026, pp.739-740)",
+        "[search] Visa Rules §11.10.2.7, ID# 0030291 (24 October 2026, pp.735-736)"
+      ]
+    },
+    {
+      "config": "none",
+      "id": "V08",
+      "network": "visa",
+      "style": "explicit",
+      "filter": null,
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.10.5.6, ID# 0030307 (24 October 2026, pp.747-748)",
+        "[structure] Visa Rules §11.10.5.3, ID# 0030304 (24 October 2026, p.745)",
+        "[search] Visa Rules §11.10.5.4, ID# 0030305 (24 October 2026, pp.745-746)",
+        "[search] Visa Rules §11.10.5.1, ID# 0030302 (24 October 2026, pp.743-744)",
+        "[search] Visa Rules §11.10.5.2, ID# 0030303 (24 October 2026, pp.744-745)"
+      ]
+    },
+    {
+      "config": "none",
+      "id": "V09",
+      "network": "visa",
+      "style": "described",
+      "filter": null,
+      "family_rank": 7,
+      "strict_rank": null,
+      "reason_code_top1": false,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > \"No-Show” Hotel Charge > Acquirer Second Presentment (13 May 2025, p.310)",
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Acquirer Second Presentment > Valid “No Show” transaction (13 May 2025, pp.310-311)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute > Cardholder Reasserts Their Claim (13 May 2025, pp.816-822)",
+        "[search] Visa Rules §11.5.3, ID# 0030219 (24 October 2026, pp.683-684)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > \"No-Show” Hotel Charge > Issuer Chargeback (13 May 2025, pp.308-310)"
+      ]
+    },
+    {
+      "config": "none",
+      "id": "V10",
+      "network": "visa",
+      "style": "explicit",
+      "filter": null,
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.11.2.6, ID# 0030318 (24 October 2026, pp.760-761)",
+        "[structure] Visa Rules §11.11.2.3, ID# 0030315 (24 October 2026, pp.753-754)",
+        "[search] Visa Rules §11.11.2.5, ID# 0030317 (24 October 2026, pp.756-759)",
+        "[search] Visa Rules §11.11.2.4, ID# 0030316 (24 October 2026, pp.754-756)",
+        "[search] Visa Rules §11.11.2.2, ID# 0030314 (24 October 2026, pp.752-753)"
+      ]
+    },
+    {
+      "config": "none",
+      "id": "V11",
+      "network": "visa",
+      "style": "described",
+      "filter": null,
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.11.3.6, ID# 0030324 (24 October 2026, pp.765-766)",
+        "[structure] Visa Rules §11.11.3.3, ID# 0030321 (24 October 2026, pp.763-764)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Issuer Dispute of a Recurring Transaction (13 May 2025, p.276)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Cardholder Dispute of a Recurring Transaction (13 May 2025, pp.260-261)",
+        "[search] Visa Rules Glossary: Visa Recurrent Service Effective 24 October 20261 An…, ID# 0031267 (24 October 2026, p.930)"
+      ]
+    },
+    {
+      "config": "none",
+      "id": "V12",
+      "network": "visa",
+      "style": "described",
+      "filter": null,
+      "family_rank": 4,
+      "strict_rank": 6,
+      "reason_code_top1": false,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.11.6.6, ID# 0030342 (24 October 2026, pp.783-784)",
+        "[structure] Visa Rules §11.11.6.3, ID# 0030339 (24 October 2026, pp.780-781)",
+        "[search] Visa Rules §11.11.6.2, ID# 0030338 (24 October 2026, pp.779-780)",
+        "[search] Visa Rules §11.11.4.1, ID# 0030325 (24 October 2026, pp.767-768)",
+        "[search] Visa Rules §11.11.4.5, ID# 0030329 (24 October 2026, pp.771-773)"
+      ]
+    },
+    {
+      "config": "none",
+      "id": "V13",
+      "network": "visa",
+      "style": "explicit",
+      "filter": null,
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.11.7.6, ID# 0030348 (24 October 2026, p.787)",
+        "[structure] Visa Rules §11.11.7.3, ID# 0030345 (24 October 2026, p.785)",
+        "[search] Visa Rules §11.11.7.1, ID# 0030343 (24 October 2026, p.784)",
+        "[search] Visa Rules §11.11.7.4, ID# 0030346 (24 October 2026, pp.785-786)",
+        "[search] Visa Rules §11.11.7.5, ID# 0030347 (24 October 2026, pp.786-787)"
+      ]
+    },
+    {
+      "config": "none",
+      "id": "V14",
+      "network": "visa",
+      "style": "described",
+      "filter": null,
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.11.8.6, ID# 0030354 (24 October 2026, p.795)",
+        "[structure] Visa Rules §11.11.8.3, ID# 0030351 (24 October 2026, pp.790-791)",
+        "[search] Visa Rules §11.11.8.2, ID# 0030350 (24 October 2026, pp.788-790)",
+        "[search] Visa Rules §11.11.3.6, ID# 0030324 (24 October 2026, pp.765-766)",
+        "[search] Visa Rules §11.11.3.4, ID# 0030322 (24 October 2026, p.764)"
+      ]
+    },
+    {
+      "config": "none",
+      "id": "M01",
+      "network": "mastercard",
+      "style": "explicit",
+      "filter": null,
+      "family_rank": 4,
+      "strict_rank": null,
+      "reason_code_top1": false,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: No Cardholder Authorization (Message Reason Code 4837/37) > First-Party Trust > Acquirer Second Presentment (13 May 2025, p.481)",
+        "[structure] Mastercard Chargeback Guide: No Cardholder Authorization (Message Reason Code 4837/37) > Acquirer Second Presentment > Refund previously issued (13 May 2025, pp.481-483)",
+        "[search] Mastercard Chargeback Guide: No Cardholder Authorization (Message Reason Code 4837/37) > First-Party Trust > Issuer Chargeback (13 May 2025, pp.480-481)",
+        "[search] Mastercard Chargeback Guide: No Cardholder Authorization (Message Reason Code 4837/37) > No Cardholder Authorization (13 May 2025, p.418)",
+        "[search] Mastercard Chargeback Guide: No Cardholder Authorization (Message Reason Code 4837/37) > Acquirer Second Presentment > Compelling evidence for gaming payment transactions (13 May 2025, pp.429-430)"
+      ]
+    },
+    {
+      "config": "none",
+      "id": "M02",
+      "network": "mastercard",
+      "style": "described",
+      "filter": null,
+      "family_rank": 4,
+      "strict_rank": null,
+      "reason_code_top1": false,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute-Not Elsewhere Classified-United States Domestic (Reason Code 4854) > Acquirer Second Presentment (13 May 2025, p.389)",
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute-Not Elsewhere Classified-United States Domestic (Reason Code 4854) > Acquirer Second Presentment > Disputed surcharge (13 May 2025, pp.389-390)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute-Not Elsewhere Classified-United States Domestic (Reason Code 4854) > Issuer Chargeback > Cardholder dispute-not elsewhere classified (13 May 2025, pp.386-387)",
+        "[search] Mastercard Chargeback Guide: No Cardholder Authorization (Message Reason Code 4837/37) > No Cardholder Authorization > Issuer Chargeback (13 May 2025, pp.418-420)",
+        "[search] Mastercard Chargeback Guide: No Cardholder Authorization (Message Reason Code 4837/37) > Issuer Submission of a Pre-arbitration Case > Compelling evidence for airline, recurring, installment-based repayment, e-commerce, and/or Mail Order (MO)/Telephone Order (TO) transactions (13 May 2025, pp.452-457)"
+      ]
+    },
+    {
+      "config": "none",
+      "id": "M03",
+      "network": "mastercard",
+      "style": "explicit",
+      "filter": null,
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Chip Liability Shift (Message Reason Code 4870/70) > Acquirer Second Presentment (13 May 2025, pp.503-504)",
+        "[structure] Mastercard Chargeback Guide: Chip Liability Shift (Message Reason Code 4870/70) > Acquirer Second Presentment > DE 55 was provided in the First Presentment/1240 Message (13 May 2025, pp.504-505)",
+        "[search] Mastercard Chargeback Guide: Chip Liability Shift (Message Reason Code 4870/70) > Issuer Chargeback (13 May 2025, pp.500-503)",
+        "[search] Mastercard Chargeback Guide: Fraud-related Chargebacks (Message Reason Codes 4837/37/4870/70/4871/4849/49) > Chip Liability Shift-Lost/Stolen/Never Received Issue (NRI) Fraud (Message Reason Code 4871) (13 May 2025, pp.522-523)",
+        "[search] Mastercard Chargeback Guide: Chargeback Reason Codes > Issuer Chargeback > Counterfeit Fraud (13 May 2025, pp.692-693)"
+      ]
+    },
+    {
+      "config": "none",
+      "id": "M04",
+      "network": "mastercard",
+      "style": "explicit",
+      "filter": null,
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Authorization-related Chargeback (Message Reason Code 4808/08) > Required Authorization Not Obtained > Acquirer Second Presentment (13 May 2025, p.51)",
+        "[structure] Mastercard Chargeback Guide: Authorization-related Chargeback (Message Reason Code 4808/08) > Acquirer Second Presentment > One authorization with multiple clearing records (13 May 2025, pp.53-54)",
+        "[search] Mastercard Chargeback Guide: Chargeback > Required Authorization Not Obtained (13 May 2025, pp.726-727)",
+        "[search] Mastercard Chargeback Guide: Authorization-related Chargeback (Message Reason Code 4808/08) > Acquirer Second Presentment > Authorization was properly obtained (13 May 2025, pp.52-53)",
+        "[search] Mastercard Chargeback Guide: Authorization-related Chargeback (Message Reason Code 4808/08) > Acquirer Second Presentment > Invalid chargeback (13 May 2025, pp.57-58)"
+      ]
+    },
+    {
+      "config": "none",
+      "id": "M05",
+      "network": "mastercard",
+      "style": "described",
+      "filter": null,
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Point-of-Interaction Error (Message Reason Code 4834/34) > Cardholder Debited More than Once for the Same Goods or Services > Acquirer Second Presentment (13 May 2025, p.599)",
+        "[structure] Mastercard Chargeback Guide: Point-of-Interaction Error (Message Reason Code 4834/34) > Acquirer Second Presentment > Two valid separate transactions occurred (13 May 2025, pp.599-601)",
+        "[search] Mastercard Chargeback Guide: Point-of-Interaction Error (Message Reason Code 4834/34) > Cardholder Debited More than Once for the Same Goods or Services > Issuer Chargeback (13 May 2025, pp.597-599)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Refund Posted as a Purchase (13 May 2025, p.353)",
+        "[search] Mastercard Chargeback Guide: Second Presentment > Credit Previously Issued (13 May 2025, pp.747-748)"
+      ]
+    },
+    {
+      "config": "none",
+      "id": "M06",
+      "network": "mastercard",
+      "style": "explicit",
+      "filter": null,
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Point-of-Interaction Error (Message Reason Code 4834/34) > Transaction Amount Differs > Acquirer Second Presentment (13 May 2025, pp.608-609)",
+        "[structure] Mastercard Chargeback Guide: Point-of-Interaction Error (Message Reason Code 4834/34) > Acquirer Second Presentment > Correct amount billed (13 May 2025, p.609)",
+        "[search] Mastercard Chargeback Guide: Point-of-Interaction Error (Message Reason Code 4834/34) (13 May 2025, pp.593-594)",
+        "[search] Mastercard Chargeback Guide: Point-of-Interaction Error (Message Reason Code 4834/34) > Transaction Amount Differs (13 May 2025, pp.606-607)",
+        "[search] Mastercard Chargeback Guide: Point-of-Interaction Error (Message Reason Code 4834/34) > Transaction Amount Differs > Issuer Chargeback (13 May 2025, pp.607-608)"
+      ]
+    },
+    {
+      "config": "none",
+      "id": "M07",
+      "network": "mastercard",
+      "style": "explicit",
+      "filter": null,
+      "family_rank": 5,
+      "strict_rank": 5,
+      "reason_code_top1": false,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Goods or Services Were Either Not as Described or Defective > Acquirer Second Presentment (13 May 2025, pp.135-136)",
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Acquirer Second Presentment > Goods or services were repaired, replaced, delivered, and/or provided (13 May 2025, pp.136-137)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Goods or Services Were Either Not as Described or Defective > Issuer Chargeback (13 May 2025, pp.133-135)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Digital Goods Purchase of USD/EUR 25 or Less > Issuer Chargeback (13 May 2025, pp.213-214)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Acquirer Second Presentment > Goods or services were provided (13 May 2025, pp.153-154)"
+      ]
+    },
+    {
+      "config": "none",
+      "id": "M08",
+      "network": "mastercard",
+      "style": "described",
+      "filter": null,
+      "family_rank": 7,
+      "strict_rank": 7,
+      "reason_code_top1": false,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute-Not Elsewhere Classified-United States Domestic (Reason Code 4854) > Acquirer Second Presentment (13 May 2025, p.389)",
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute-Not Elsewhere Classified-United States Domestic (Reason Code 4854) > Acquirer Second Presentment > Disputed surcharge-incorrect pro-rated calculation (13 May 2025, p.390)",
+        "[search] Mastercard Chargeback Guide: Chargeback > Goods or Services Not Provided (13 May 2025, pp.732-735)",
+        "[search] Mastercard Chargeback Guide: Intra-U.S. Region and U.S. Territories-Defective/Not as Described (Reason Code 53) > Issuer Chargeback > General Use (13 May 2025, pp.1139-1141)",
+        "[search] Mastercard Chargeback Guide: Chargeback > Goods or Services Were Either Not as Described or Defective (13 May 2025, pp.731-732)"
+      ]
+    },
+    {
+      "config": "none",
+      "id": "M09",
+      "network": "mastercard",
+      "style": "explicit",
+      "filter": null,
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Refund Not Processed > Acquirer Second Presentment (13 May 2025, pp.231-232)",
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Acquirer Second Presentment > A refund was not due to the cardholder (13 May 2025, pp.232-233)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Refund Not Processed (13 May 2025, pp.228-229)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute-Not Elsewhere Classified-United States Domestic (Reason Code 4854) > Acquirer Second Presentment > Refund previously issued (13 May 2025, pp.390-392)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Acquirer Second Presentment > Return policy disclosed (13 May 2025, pp.199-200)"
+      ]
+    },
+    {
+      "config": "none",
+      "id": "M10",
+      "network": "mastercard",
+      "style": "described",
+      "filter": null,
+      "family_rank": 6,
+      "strict_rank": null,
+      "reason_code_top1": false,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Goods or Services Not Provided > Acquirer Second Presentment (13 May 2025, p.153)",
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Acquirer Second Presentment > Goods or services were provided (13 May 2025, pp.153-154)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Goods or Services Not Provided (13 May 2025, pp.149-150)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Timeshares > Issuer Chargeback (13 May 2025, pp.338-339)",
+        "[search] Mastercard Chargeback Guide: Chargeback > Travel/Entertainment Services Cancelled/Returned and a Refund was Not Processed (13 May 2025, pp.739-740)"
+      ]
+    },
+    {
+      "config": "none",
+      "id": "M11",
+      "network": "mastercard",
+      "style": "explicit",
+      "filter": null,
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Counterfeit Goods > Acquirer Second Presentment (13 May 2025, p.247)",
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Acquirer Second Presentment > Goods were not counterfeit (13 May 2025, pp.247-248)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Counterfeit Goods > Issuer Chargeback (13 May 2025, pp.245-247)",
+        "[search] Mastercard Chargeback Guide: Chargeback > Counterfeit Goods (13 May 2025, p.741)",
+        "[search] Mastercard Chargeback Guide: Goods or Services were not Provided > Pre-Compliance Case (13 May 2025, pp.1081-1085)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "V01",
+      "network": "visa",
+      "style": "explicit",
+      "filter": "visa",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.8.5.6, ID# 0030257 (24 October 2026, pp.713-716)",
+        "[structure] Visa Rules §11.8.5.3, ID# 0030254 (24 October 2026, pp.706-712)",
+        "[search] Visa Rules §4.1.11.1, ID# 0029461 (24 October 2026, pp.213-217)",
+        "[search] Visa Rules §11.11.4.4, ID# 0030328 (24 October 2026, pp.770-771)",
+        "[search] Visa Rules §11.11.4.1, ID# 0030325 (24 October 2026, pp.767-768)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "V02",
+      "network": "visa",
+      "style": "described",
+      "filter": "visa",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.8.5.6, ID# 0030257 (24 October 2026, pp.713-716)",
+        "[structure] Visa Rules §11.8.5.3, ID# 0030254 (24 October 2026, pp.706-712)",
+        "[search] Visa Rules §11.11.2.5, ID# 0030317 (24 October 2026, pp.756-759)",
+        "[search] Visa Rules §11.10.5.5, ID# 0030306 (24 October 2026, pp.746-747)",
+        "[search] Visa Rules §11.11.2.6, ID# 0030318 (24 October 2026, pp.760-761)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "V03",
+      "network": "visa",
+      "style": "explicit",
+      "filter": "visa",
+      "family_rank": 3,
+      "strict_rank": 7,
+      "reason_code_top1": false,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.8.5.6, ID# 0030257 (24 October 2026, pp.713-716)",
+        "[structure] Visa Rules §11.8.5.3, ID# 0030254 (24 October 2026, pp.706-712)",
+        "[search] Visa Rules §11.8.4.4, ID# 0030248 (24 October 2026, p.703)",
+        "[search] Visa Rules §11.5.3, ID# 0030219 (24 October 2026, pp.683-684)",
+        "[search] Visa Rules §11.8.5.4, ID# 0030255 (24 October 2026, p.712)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "V04",
+      "network": "visa",
+      "style": "explicit",
+      "filter": "visa",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.8.2.6, ID# 0030238 (24 October 2026, pp.696-697)",
+        "[structure] Visa Rules §11.8.2.3, ID# 0030235 (24 October 2026, pp.693-694)",
+        "[search] Visa Rules §11.8.2.1, ID# 0030233 (24 October 2026, pp.692-693)",
+        "[search] Visa Rules §11.8.3.1, ID# 0030239 (24 October 2026, p.697)",
+        "[search] Visa Rules §11.8.2.4, ID# 0030236 (24 October 2026, p.695)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "V05",
+      "network": "visa",
+      "style": "explicit",
+      "filter": "visa",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.9.2.6, ID# 0030269 (24 October 2026, pp.722-723)",
+        "[structure] Visa Rules §11.9.2.3, ID# 0030267 (24 October 2026, p.721)",
+        "[search] Visa Rules §11.9.2.1, ID# 0030265 (24 October 2026, p.720)",
+        "[search] Visa Rules §11.9.2.4, ID# 0030268 (24 October 2026, pp.721-722)",
+        "[search] Visa Rules §11.9.2.2, ID# 0030266 (24 October 2026, p.721)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "V06",
+      "network": "visa",
+      "style": "described",
+      "filter": "visa",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.9.3.6, ID# 0030274 (24 October 2026, pp.727-728)",
+        "[structure] Visa Rules §11.9.3.3, ID# 0030272 (24 October 2026, pp.725-726)",
+        "[search] Visa Rules §11.9.3.1, ID# 0030270 (24 October 2026, pp.723-724)",
+        "[search] Visa Rules §11.9.3.4, ID# 0030273 (24 October 2026, p.726)",
+        "[search] Visa Rules §11.9.3.5, ID# 0031082 (24 October 2026, p.727)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "V07",
+      "network": "visa",
+      "style": "explicit",
+      "filter": "visa",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.10.4.6, ID# 0030301 (24 October 2026, pp.742-743)",
+        "[structure] Visa Rules §11.10.4.3, ID# 0030298 (24 October 2026, pp.740-741)",
+        "[search] Visa Rules §11.10.4.4, ID# 0030299 (24 October 2026, p.741)",
+        "[search] Visa Rules §11.10.4.1, ID# 0030296 (24 October 2026, pp.739-740)",
+        "[search] Visa Rules §11.10.2.7, ID# 0030291 (24 October 2026, pp.735-736)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "V08",
+      "network": "visa",
+      "style": "explicit",
+      "filter": "visa",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.10.5.6, ID# 0030307 (24 October 2026, pp.747-748)",
+        "[structure] Visa Rules §11.10.5.3, ID# 0030304 (24 October 2026, p.745)",
+        "[search] Visa Rules §11.10.5.4, ID# 0030305 (24 October 2026, pp.745-746)",
+        "[search] Visa Rules §11.10.5.1, ID# 0030302 (24 October 2026, pp.743-744)",
+        "[search] Visa Rules §11.10.5.2, ID# 0030303 (24 October 2026, pp.744-745)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "V09",
+      "network": "visa",
+      "style": "described",
+      "filter": "visa",
+      "family_rank": 4,
+      "strict_rank": null,
+      "reason_code_top1": false,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.11.10.6, ID# 0030365 (24 October 2026, pp.801-802)",
+        "[structure] Visa Rules §11.11.10.3, ID# 0030362 (24 October 2026, p.800)",
+        "[search] Visa Rules §11.5.3, ID# 0030219 (24 October 2026, pp.683-684)",
+        "[search] Visa Rules §11.10.5.1, ID# 0030302 (24 October 2026, pp.743-744)",
+        "[search] Visa Rules §11.10.5.4, ID# 0030305 (24 October 2026, pp.745-746)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "V10",
+      "network": "visa",
+      "style": "explicit",
+      "filter": "visa",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.11.2.6, ID# 0030318 (24 October 2026, pp.760-761)",
+        "[structure] Visa Rules §11.11.2.3, ID# 0030315 (24 October 2026, pp.753-754)",
+        "[search] Visa Rules §11.11.2.5, ID# 0030317 (24 October 2026, pp.756-759)",
+        "[search] Visa Rules §11.11.2.4, ID# 0030316 (24 October 2026, pp.754-756)",
+        "[search] Visa Rules §11.11.8.5, ID# 0030353 (24 October 2026, pp.791-794)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "V11",
+      "network": "visa",
+      "style": "described",
+      "filter": "visa",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.11.3.6, ID# 0030324 (24 October 2026, pp.765-766)",
+        "[structure] Visa Rules §11.11.3.3, ID# 0030321 (24 October 2026, pp.763-764)",
+        "[search] Visa Rules §4.1.11.1, ID# 0029461 (24 October 2026, pp.213-217)",
+        "[search] Visa Rules Glossary: Visa Recurrent Service Effective 24 October 20261 An…, ID# 0031267 (24 October 2026, p.930)",
+        "[search] Visa Rules §5.5.2.1, ID# 0027492 (24 October 2026, pp.401-402)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "V12",
+      "network": "visa",
+      "style": "described",
+      "filter": "visa",
+      "family_rank": 4,
+      "strict_rank": 9,
+      "reason_code_top1": false,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.11.6.6, ID# 0030342 (24 October 2026, pp.783-784)",
+        "[structure] Visa Rules §11.11.6.3, ID# 0030339 (24 October 2026, pp.780-781)",
+        "[search] Visa Rules §11.11.6.2, ID# 0030338 (24 October 2026, pp.779-780)",
+        "[search] Visa Rules §11.11.4.1, ID# 0030325 (24 October 2026, pp.767-768)",
+        "[search] Visa Rules §11.11.4.5, ID# 0030329 (24 October 2026, pp.771-773)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "V13",
+      "network": "visa",
+      "style": "explicit",
+      "filter": "visa",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.11.7.6, ID# 0030348 (24 October 2026, p.787)",
+        "[structure] Visa Rules §11.11.7.3, ID# 0030345 (24 October 2026, p.785)",
+        "[search] Visa Rules §11.11.7.1, ID# 0030343 (24 October 2026, p.784)",
+        "[search] Visa Rules §11.11.7.4, ID# 0030346 (24 October 2026, pp.785-786)",
+        "[search] Visa Rules §11.11.7.5, ID# 0030347 (24 October 2026, pp.786-787)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "V14",
+      "network": "visa",
+      "style": "described",
+      "filter": "visa",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.11.8.6, ID# 0030354 (24 October 2026, p.795)",
+        "[structure] Visa Rules §11.11.8.3, ID# 0030351 (24 October 2026, pp.790-791)",
+        "[search] Visa Rules §11.11.8.2, ID# 0030350 (24 October 2026, pp.788-790)",
+        "[search] Visa Rules §11.11.3.6, ID# 0030324 (24 October 2026, pp.765-766)",
+        "[search] Visa Rules §11.11.3.4, ID# 0030322 (24 October 2026, p.764)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "M01",
+      "network": "mastercard",
+      "style": "explicit",
+      "filter": "mastercard",
+      "family_rank": 4,
+      "strict_rank": null,
+      "reason_code_top1": false,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: No Cardholder Authorization (Message Reason Code 4837/37) > First-Party Trust > Acquirer Second Presentment (13 May 2025, p.481)",
+        "[structure] Mastercard Chargeback Guide: No Cardholder Authorization (Message Reason Code 4837/37) > Acquirer Second Presentment > Refund previously issued (13 May 2025, pp.481-483)",
+        "[search] Mastercard Chargeback Guide: No Cardholder Authorization (Message Reason Code 4837/37) > First-Party Trust > Issuer Chargeback (13 May 2025, pp.480-481)",
+        "[search] Mastercard Chargeback Guide: No Cardholder Authorization (Message Reason Code 4837/37) > No Cardholder Authorization (13 May 2025, p.418)",
+        "[search] Mastercard Chargeback Guide: No Cardholder Authorization (Message Reason Code 4837/37) > Acquirer Second Presentment > Compelling evidence for gaming payment transactions (13 May 2025, pp.429-430)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "M02",
+      "network": "mastercard",
+      "style": "described",
+      "filter": "mastercard",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: No Cardholder Authorization (Message Reason Code 4837/37) > No Cardholder Authorization > Acquirer Second Presentment (13 May 2025, pp.420-421)",
+        "[structure] Mastercard Chargeback Guide: No Cardholder Authorization (Message Reason Code 4837/37) > Acquirer Second Presentment > Authenticated transaction (13 May 2025, pp.424-425)",
+        "[search] Mastercard Chargeback Guide: No Cardholder Authorization (Message Reason Code 4837/37) > No Cardholder Authorization > Issuer Chargeback (13 May 2025, pp.418-420)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Goods or Services Not Provided (13 May 2025, pp.149-150)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute-Not Elsewhere Classified-United States Domestic (Reason Code 4854) > Issuer Chargeback > Cardholder dispute-not elsewhere classified (13 May 2025, pp.386-387)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "M03",
+      "network": "mastercard",
+      "style": "explicit",
+      "filter": "mastercard",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Chip Liability Shift (Message Reason Code 4870/70) > Acquirer Second Presentment (13 May 2025, pp.503-504)",
+        "[structure] Mastercard Chargeback Guide: Chip Liability Shift (Message Reason Code 4870/70) > Acquirer Second Presentment > DE 55 was provided in the First Presentment/1240 Message (13 May 2025, pp.504-505)",
+        "[search] Mastercard Chargeback Guide: Chip Liability Shift (Message Reason Code 4870/70) > Issuer Chargeback (13 May 2025, pp.500-503)",
+        "[search] Mastercard Chargeback Guide: Chargeback Reason Codes > Issuer Chargeback > Counterfeit Fraud (13 May 2025, pp.692-693)",
+        "[search] Mastercard Chargeback Guide: Fraud-related Chargebacks (Message Reason Codes 4837/37/4870/70/4871/4849/49) > Chip Liability Shift-Lost/Stolen/Never Received Issue (NRI) Fraud (Message Reason Code 4871) (13 May 2025, pp.522-523)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "M04",
+      "network": "mastercard",
+      "style": "explicit",
+      "filter": "mastercard",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Authorization-related Chargeback (Message Reason Code 4808/08) > Required Authorization Not Obtained > Acquirer Second Presentment (13 May 2025, p.51)",
+        "[structure] Mastercard Chargeback Guide: Authorization-related Chargeback (Message Reason Code 4808/08) > Acquirer Second Presentment > One authorization with multiple clearing records (13 May 2025, pp.53-54)",
+        "[search] Mastercard Chargeback Guide: Chargeback > Required Authorization Not Obtained (13 May 2025, pp.726-727)",
+        "[search] Mastercard Chargeback Guide: Authorization-related Chargeback (Message Reason Code 4808/08) > Acquirer Second Presentment > Authorization was properly obtained (13 May 2025, pp.52-53)",
+        "[search] Mastercard Chargeback Guide: Authorization-related Chargeback (Message Reason Code 4808/08) > Acquirer Second Presentment > Invalid chargeback (13 May 2025, pp.57-58)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "M05",
+      "network": "mastercard",
+      "style": "described",
+      "filter": "mastercard",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Point-of-Interaction Error (Message Reason Code 4834/34) > Cardholder Debited More than Once for the Same Goods or Services > Acquirer Second Presentment (13 May 2025, p.599)",
+        "[structure] Mastercard Chargeback Guide: Point-of-Interaction Error (Message Reason Code 4834/34) > Acquirer Second Presentment > Two valid separate transactions occurred (13 May 2025, pp.599-601)",
+        "[search] Mastercard Chargeback Guide: Point-of-Interaction Error (Message Reason Code 4834/34) > Cardholder Debited More than Once for the Same Goods or Services > Issuer Chargeback (13 May 2025, pp.597-599)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Refund Posted as a Purchase (13 May 2025, p.353)",
+        "[search] Mastercard Chargeback Guide: Second Presentment > Credit Previously Issued (13 May 2025, pp.747-748)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "M06",
+      "network": "mastercard",
+      "style": "explicit",
+      "filter": "mastercard",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Point-of-Interaction Error (Message Reason Code 4834/34) > Transaction Amount Differs > Acquirer Second Presentment (13 May 2025, pp.608-609)",
+        "[structure] Mastercard Chargeback Guide: Point-of-Interaction Error (Message Reason Code 4834/34) > Acquirer Second Presentment > Correct amount billed (13 May 2025, p.609)",
+        "[search] Mastercard Chargeback Guide: Point-of-Interaction Error (Message Reason Code 4834/34) (13 May 2025, pp.593-594)",
+        "[search] Mastercard Chargeback Guide: Point-of-Interaction Error (Message Reason Code 4834/34) > Transaction Amount Differs (13 May 2025, pp.606-607)",
+        "[search] Mastercard Chargeback Guide: Point-of-Interaction Error (Message Reason Code 4834/34) > Transaction Amount Differs > Issuer Chargeback (13 May 2025, pp.607-608)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "M07",
+      "network": "mastercard",
+      "style": "explicit",
+      "filter": "mastercard",
+      "family_rank": 5,
+      "strict_rank": 5,
+      "reason_code_top1": false,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Goods or Services Were Either Not as Described or Defective > Acquirer Second Presentment (13 May 2025, pp.135-136)",
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Acquirer Second Presentment > Goods or services were repaired, replaced, delivered, and/or provided (13 May 2025, pp.136-137)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Goods or Services Were Either Not as Described or Defective > Issuer Chargeback (13 May 2025, pp.133-135)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Digital Goods Purchase of USD/EUR 25 or Less > Issuer Chargeback (13 May 2025, pp.213-214)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Acquirer Second Presentment > Goods or services were provided (13 May 2025, pp.153-154)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "M08",
+      "network": "mastercard",
+      "style": "described",
+      "filter": "mastercard",
+      "family_rank": 8,
+      "strict_rank": 8,
+      "reason_code_top1": false,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute-Not Elsewhere Classified-United States Domestic (Reason Code 4854) > Acquirer Second Presentment (13 May 2025, p.389)",
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute-Not Elsewhere Classified-United States Domestic (Reason Code 4854) > Acquirer Second Presentment > Disputed surcharge-incorrect pro-rated calculation (13 May 2025, p.390)",
+        "[search] Mastercard Chargeback Guide: Intra-U.S. Region and U.S. Territories-Defective/Not as Described (Reason Code 53) > Issuer Chargeback > General Use (13 May 2025, pp.1139-1141)",
+        "[search] Mastercard Chargeback Guide: Chargeback > Goods or Services Not Provided (13 May 2025, pp.732-735)",
+        "[search] Mastercard Chargeback Guide: Chargeback > Goods or Services Were Either Not as Described or Defective (13 May 2025, pp.731-732)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "M09",
+      "network": "mastercard",
+      "style": "explicit",
+      "filter": "mastercard",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Refund Not Processed > Acquirer Second Presentment (13 May 2025, pp.231-232)",
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Acquirer Second Presentment > A refund was not due to the cardholder (13 May 2025, pp.232-233)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Refund Not Processed (13 May 2025, pp.228-229)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute-Not Elsewhere Classified-United States Domestic (Reason Code 4854) > Acquirer Second Presentment > Refund previously issued (13 May 2025, pp.390-392)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Acquirer Second Presentment > Return policy disclosed (13 May 2025, pp.199-200)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "M10",
+      "network": "mastercard",
+      "style": "described",
+      "filter": "mastercard",
+      "family_rank": 8,
+      "strict_rank": null,
+      "reason_code_top1": false,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Goods or Services Not Provided > Acquirer Second Presentment (13 May 2025, p.153)",
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Acquirer Second Presentment > Goods or services were provided (13 May 2025, pp.153-154)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Goods or Services Not Provided (13 May 2025, pp.149-150)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Timeshares > Issuer Chargeback (13 May 2025, pp.338-339)",
+        "[search] Mastercard Chargeback Guide: Chargeback > Travel/Entertainment Services Cancelled/Returned and a Refund was Not Processed (13 May 2025, pp.739-740)"
+      ]
+    },
+    {
+      "config": "detected",
+      "id": "M11",
+      "network": "mastercard",
+      "style": "explicit",
+      "filter": "mastercard",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Counterfeit Goods > Acquirer Second Presentment (13 May 2025, p.247)",
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Acquirer Second Presentment > Goods were not counterfeit (13 May 2025, pp.247-248)",
+        "[search] Mastercard Chargeback Guide: Chargeback > Counterfeit Goods (13 May 2025, p.741)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Counterfeit Goods > Issuer Chargeback (13 May 2025, pp.245-247)",
+        "[search] Mastercard Chargeback Guide: Goods or Services were not Provided > Pre-Compliance Case (13 May 2025, pp.1081-1085)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "V01",
+      "network": "visa",
+      "style": "explicit",
+      "filter": "visa",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.8.5.6, ID# 0030257 (24 October 2026, pp.713-716)",
+        "[structure] Visa Rules §11.8.5.3, ID# 0030254 (24 October 2026, pp.706-712)",
+        "[search] Visa Rules §4.1.11.1, ID# 0029461 (24 October 2026, pp.213-217)",
+        "[search] Visa Rules §11.11.4.4, ID# 0030328 (24 October 2026, pp.770-771)",
+        "[search] Visa Rules §11.11.4.1, ID# 0030325 (24 October 2026, pp.767-768)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "V02",
+      "network": "visa",
+      "style": "described",
+      "filter": "visa",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.8.5.6, ID# 0030257 (24 October 2026, pp.713-716)",
+        "[structure] Visa Rules §11.8.5.3, ID# 0030254 (24 October 2026, pp.706-712)",
+        "[search] Visa Rules §11.11.2.5, ID# 0030317 (24 October 2026, pp.756-759)",
+        "[search] Visa Rules §11.10.5.5, ID# 0030306 (24 October 2026, pp.746-747)",
+        "[search] Visa Rules §11.11.2.6, ID# 0030318 (24 October 2026, pp.760-761)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "V03",
+      "network": "visa",
+      "style": "explicit",
+      "filter": "visa",
+      "family_rank": 3,
+      "strict_rank": 7,
+      "reason_code_top1": false,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.8.5.6, ID# 0030257 (24 October 2026, pp.713-716)",
+        "[structure] Visa Rules §11.8.5.3, ID# 0030254 (24 October 2026, pp.706-712)",
+        "[search] Visa Rules §11.8.4.4, ID# 0030248 (24 October 2026, p.703)",
+        "[search] Visa Rules §11.5.3, ID# 0030219 (24 October 2026, pp.683-684)",
+        "[search] Visa Rules §11.8.5.4, ID# 0030255 (24 October 2026, p.712)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "V04",
+      "network": "visa",
+      "style": "explicit",
+      "filter": "visa",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.8.2.6, ID# 0030238 (24 October 2026, pp.696-697)",
+        "[structure] Visa Rules §11.8.2.3, ID# 0030235 (24 October 2026, pp.693-694)",
+        "[search] Visa Rules §11.8.2.1, ID# 0030233 (24 October 2026, pp.692-693)",
+        "[search] Visa Rules §11.8.3.1, ID# 0030239 (24 October 2026, p.697)",
+        "[search] Visa Rules §11.8.2.4, ID# 0030236 (24 October 2026, p.695)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "V05",
+      "network": "visa",
+      "style": "explicit",
+      "filter": "visa",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.9.2.6, ID# 0030269 (24 October 2026, pp.722-723)",
+        "[structure] Visa Rules §11.9.2.3, ID# 0030267 (24 October 2026, p.721)",
+        "[search] Visa Rules §11.9.2.1, ID# 0030265 (24 October 2026, p.720)",
+        "[search] Visa Rules §11.9.2.4, ID# 0030268 (24 October 2026, pp.721-722)",
+        "[search] Visa Rules §11.9.2.2, ID# 0030266 (24 October 2026, p.721)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "V06",
+      "network": "visa",
+      "style": "described",
+      "filter": "visa",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.9.3.6, ID# 0030274 (24 October 2026, pp.727-728)",
+        "[structure] Visa Rules §11.9.3.3, ID# 0030272 (24 October 2026, pp.725-726)",
+        "[search] Visa Rules §11.9.3.1, ID# 0030270 (24 October 2026, pp.723-724)",
+        "[search] Visa Rules §11.9.3.4, ID# 0030273 (24 October 2026, p.726)",
+        "[search] Visa Rules §11.9.3.5, ID# 0031082 (24 October 2026, p.727)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "V07",
+      "network": "visa",
+      "style": "explicit",
+      "filter": "visa",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.10.4.6, ID# 0030301 (24 October 2026, pp.742-743)",
+        "[structure] Visa Rules §11.10.4.3, ID# 0030298 (24 October 2026, pp.740-741)",
+        "[search] Visa Rules §11.10.4.4, ID# 0030299 (24 October 2026, p.741)",
+        "[search] Visa Rules §11.10.4.1, ID# 0030296 (24 October 2026, pp.739-740)",
+        "[search] Visa Rules §11.10.2.7, ID# 0030291 (24 October 2026, pp.735-736)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "V08",
+      "network": "visa",
+      "style": "explicit",
+      "filter": "visa",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.10.5.6, ID# 0030307 (24 October 2026, pp.747-748)",
+        "[structure] Visa Rules §11.10.5.3, ID# 0030304 (24 October 2026, p.745)",
+        "[search] Visa Rules §11.10.5.4, ID# 0030305 (24 October 2026, pp.745-746)",
+        "[search] Visa Rules §11.10.5.1, ID# 0030302 (24 October 2026, pp.743-744)",
+        "[search] Visa Rules §11.10.5.2, ID# 0030303 (24 October 2026, pp.744-745)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "V09",
+      "network": "visa",
+      "style": "described",
+      "filter": "visa",
+      "family_rank": 4,
+      "strict_rank": null,
+      "reason_code_top1": false,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.11.10.6, ID# 0030365 (24 October 2026, pp.801-802)",
+        "[structure] Visa Rules §11.11.10.3, ID# 0030362 (24 October 2026, p.800)",
+        "[search] Visa Rules §11.5.3, ID# 0030219 (24 October 2026, pp.683-684)",
+        "[search] Visa Rules §11.10.5.1, ID# 0030302 (24 October 2026, pp.743-744)",
+        "[search] Visa Rules §11.10.5.4, ID# 0030305 (24 October 2026, pp.745-746)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "V10",
+      "network": "visa",
+      "style": "explicit",
+      "filter": "visa",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.11.2.6, ID# 0030318 (24 October 2026, pp.760-761)",
+        "[structure] Visa Rules §11.11.2.3, ID# 0030315 (24 October 2026, pp.753-754)",
+        "[search] Visa Rules §11.11.2.5, ID# 0030317 (24 October 2026, pp.756-759)",
+        "[search] Visa Rules §11.11.2.4, ID# 0030316 (24 October 2026, pp.754-756)",
+        "[search] Visa Rules §11.11.8.5, ID# 0030353 (24 October 2026, pp.791-794)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "V11",
+      "network": "visa",
+      "style": "described",
+      "filter": "visa",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.11.3.6, ID# 0030324 (24 October 2026, pp.765-766)",
+        "[structure] Visa Rules §11.11.3.3, ID# 0030321 (24 October 2026, pp.763-764)",
+        "[search] Visa Rules §4.1.11.1, ID# 0029461 (24 October 2026, pp.213-217)",
+        "[search] Visa Rules Glossary: Visa Recurrent Service Effective 24 October 20261 An…, ID# 0031267 (24 October 2026, p.930)",
+        "[search] Visa Rules §5.5.2.1, ID# 0027492 (24 October 2026, pp.401-402)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "V12",
+      "network": "visa",
+      "style": "described",
+      "filter": "visa",
+      "family_rank": 4,
+      "strict_rank": 9,
+      "reason_code_top1": false,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.11.6.6, ID# 0030342 (24 October 2026, pp.783-784)",
+        "[structure] Visa Rules §11.11.6.3, ID# 0030339 (24 October 2026, pp.780-781)",
+        "[search] Visa Rules §11.11.6.2, ID# 0030338 (24 October 2026, pp.779-780)",
+        "[search] Visa Rules §11.11.4.1, ID# 0030325 (24 October 2026, pp.767-768)",
+        "[search] Visa Rules §11.11.4.5, ID# 0030329 (24 October 2026, pp.771-773)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "V13",
+      "network": "visa",
+      "style": "explicit",
+      "filter": "visa",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.11.7.6, ID# 0030348 (24 October 2026, p.787)",
+        "[structure] Visa Rules §11.11.7.3, ID# 0030345 (24 October 2026, p.785)",
+        "[search] Visa Rules §11.11.7.1, ID# 0030343 (24 October 2026, p.784)",
+        "[search] Visa Rules §11.11.7.4, ID# 0030346 (24 October 2026, pp.785-786)",
+        "[search] Visa Rules §11.11.7.5, ID# 0030347 (24 October 2026, pp.786-787)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "V14",
+      "network": "visa",
+      "style": "described",
+      "filter": "visa",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Visa Rules §11.11.8.6, ID# 0030354 (24 October 2026, p.795)",
+        "[structure] Visa Rules §11.11.8.3, ID# 0030351 (24 October 2026, pp.790-791)",
+        "[search] Visa Rules §11.11.8.2, ID# 0030350 (24 October 2026, pp.788-790)",
+        "[search] Visa Rules §11.11.3.6, ID# 0030324 (24 October 2026, pp.765-766)",
+        "[search] Visa Rules §11.11.3.4, ID# 0030322 (24 October 2026, p.764)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "M01",
+      "network": "mastercard",
+      "style": "explicit",
+      "filter": "mastercard",
+      "family_rank": 4,
+      "strict_rank": null,
+      "reason_code_top1": false,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: No Cardholder Authorization (Message Reason Code 4837/37) > First-Party Trust > Acquirer Second Presentment (13 May 2025, p.481)",
+        "[structure] Mastercard Chargeback Guide: No Cardholder Authorization (Message Reason Code 4837/37) > Acquirer Second Presentment > Refund previously issued (13 May 2025, pp.481-483)",
+        "[search] Mastercard Chargeback Guide: No Cardholder Authorization (Message Reason Code 4837/37) > First-Party Trust > Issuer Chargeback (13 May 2025, pp.480-481)",
+        "[search] Mastercard Chargeback Guide: No Cardholder Authorization (Message Reason Code 4837/37) > No Cardholder Authorization (13 May 2025, p.418)",
+        "[search] Mastercard Chargeback Guide: No Cardholder Authorization (Message Reason Code 4837/37) > Acquirer Second Presentment > Compelling evidence for gaming payment transactions (13 May 2025, pp.429-430)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "M02",
+      "network": "mastercard",
+      "style": "described",
+      "filter": "mastercard",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: No Cardholder Authorization (Message Reason Code 4837/37) > No Cardholder Authorization > Acquirer Second Presentment (13 May 2025, pp.420-421)",
+        "[structure] Mastercard Chargeback Guide: No Cardholder Authorization (Message Reason Code 4837/37) > Acquirer Second Presentment > Authenticated transaction (13 May 2025, pp.424-425)",
+        "[search] Mastercard Chargeback Guide: No Cardholder Authorization (Message Reason Code 4837/37) > No Cardholder Authorization > Issuer Chargeback (13 May 2025, pp.418-420)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Goods or Services Not Provided (13 May 2025, pp.149-150)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute-Not Elsewhere Classified-United States Domestic (Reason Code 4854) > Issuer Chargeback > Cardholder dispute-not elsewhere classified (13 May 2025, pp.386-387)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "M03",
+      "network": "mastercard",
+      "style": "explicit",
+      "filter": "mastercard",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Chip Liability Shift (Message Reason Code 4870/70) > Acquirer Second Presentment (13 May 2025, pp.503-504)",
+        "[structure] Mastercard Chargeback Guide: Chip Liability Shift (Message Reason Code 4870/70) > Acquirer Second Presentment > DE 55 was provided in the First Presentment/1240 Message (13 May 2025, pp.504-505)",
+        "[search] Mastercard Chargeback Guide: Chip Liability Shift (Message Reason Code 4870/70) > Issuer Chargeback (13 May 2025, pp.500-503)",
+        "[search] Mastercard Chargeback Guide: Chargeback Reason Codes > Issuer Chargeback > Counterfeit Fraud (13 May 2025, pp.692-693)",
+        "[search] Mastercard Chargeback Guide: Fraud-related Chargebacks (Message Reason Codes 4837/37/4870/70/4871/4849/49) > Chip Liability Shift-Lost/Stolen/Never Received Issue (NRI) Fraud (Message Reason Code 4871) (13 May 2025, pp.522-523)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "M04",
+      "network": "mastercard",
+      "style": "explicit",
+      "filter": "mastercard",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Authorization-related Chargeback (Message Reason Code 4808/08) > Required Authorization Not Obtained > Acquirer Second Presentment (13 May 2025, p.51)",
+        "[structure] Mastercard Chargeback Guide: Authorization-related Chargeback (Message Reason Code 4808/08) > Acquirer Second Presentment > One authorization with multiple clearing records (13 May 2025, pp.53-54)",
+        "[search] Mastercard Chargeback Guide: Chargeback > Required Authorization Not Obtained (13 May 2025, pp.726-727)",
+        "[search] Mastercard Chargeback Guide: Authorization-related Chargeback (Message Reason Code 4808/08) > Acquirer Second Presentment > Authorization was properly obtained (13 May 2025, pp.52-53)",
+        "[search] Mastercard Chargeback Guide: Authorization-related Chargeback (Message Reason Code 4808/08) > Acquirer Second Presentment > Invalid chargeback (13 May 2025, pp.57-58)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "M05",
+      "network": "mastercard",
+      "style": "described",
+      "filter": "mastercard",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Point-of-Interaction Error (Message Reason Code 4834/34) > Cardholder Debited More than Once for the Same Goods or Services > Acquirer Second Presentment (13 May 2025, p.599)",
+        "[structure] Mastercard Chargeback Guide: Point-of-Interaction Error (Message Reason Code 4834/34) > Acquirer Second Presentment > Two valid separate transactions occurred (13 May 2025, pp.599-601)",
+        "[search] Mastercard Chargeback Guide: Point-of-Interaction Error (Message Reason Code 4834/34) > Cardholder Debited More than Once for the Same Goods or Services > Issuer Chargeback (13 May 2025, pp.597-599)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Refund Posted as a Purchase (13 May 2025, p.353)",
+        "[search] Mastercard Chargeback Guide: Second Presentment > Credit Previously Issued (13 May 2025, pp.747-748)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "M06",
+      "network": "mastercard",
+      "style": "explicit",
+      "filter": "mastercard",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Point-of-Interaction Error (Message Reason Code 4834/34) > Transaction Amount Differs > Acquirer Second Presentment (13 May 2025, pp.608-609)",
+        "[structure] Mastercard Chargeback Guide: Point-of-Interaction Error (Message Reason Code 4834/34) > Acquirer Second Presentment > Correct amount billed (13 May 2025, p.609)",
+        "[search] Mastercard Chargeback Guide: Point-of-Interaction Error (Message Reason Code 4834/34) (13 May 2025, pp.593-594)",
+        "[search] Mastercard Chargeback Guide: Point-of-Interaction Error (Message Reason Code 4834/34) > Transaction Amount Differs (13 May 2025, pp.606-607)",
+        "[search] Mastercard Chargeback Guide: Point-of-Interaction Error (Message Reason Code 4834/34) > Transaction Amount Differs > Issuer Chargeback (13 May 2025, pp.607-608)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "M07",
+      "network": "mastercard",
+      "style": "explicit",
+      "filter": "mastercard",
+      "family_rank": 5,
+      "strict_rank": 5,
+      "reason_code_top1": false,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Goods or Services Were Either Not as Described or Defective > Acquirer Second Presentment (13 May 2025, pp.135-136)",
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Acquirer Second Presentment > Goods or services were repaired, replaced, delivered, and/or provided (13 May 2025, pp.136-137)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Goods or Services Were Either Not as Described or Defective > Issuer Chargeback (13 May 2025, pp.133-135)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Digital Goods Purchase of USD/EUR 25 or Less > Issuer Chargeback (13 May 2025, pp.213-214)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Acquirer Second Presentment > Goods or services were provided (13 May 2025, pp.153-154)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "M08",
+      "network": "mastercard",
+      "style": "described",
+      "filter": "mastercard",
+      "family_rank": 8,
+      "strict_rank": 8,
+      "reason_code_top1": false,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute-Not Elsewhere Classified-United States Domestic (Reason Code 4854) > Acquirer Second Presentment (13 May 2025, p.389)",
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute-Not Elsewhere Classified-United States Domestic (Reason Code 4854) > Acquirer Second Presentment > Disputed surcharge-incorrect pro-rated calculation (13 May 2025, p.390)",
+        "[search] Mastercard Chargeback Guide: Intra-U.S. Region and U.S. Territories-Defective/Not as Described (Reason Code 53) > Issuer Chargeback > General Use (13 May 2025, pp.1139-1141)",
+        "[search] Mastercard Chargeback Guide: Chargeback > Goods or Services Not Provided (13 May 2025, pp.732-735)",
+        "[search] Mastercard Chargeback Guide: Chargeback > Goods or Services Were Either Not as Described or Defective (13 May 2025, pp.731-732)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "M09",
+      "network": "mastercard",
+      "style": "explicit",
+      "filter": "mastercard",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Refund Not Processed > Acquirer Second Presentment (13 May 2025, pp.231-232)",
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Acquirer Second Presentment > A refund was not due to the cardholder (13 May 2025, pp.232-233)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Refund Not Processed (13 May 2025, pp.228-229)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute-Not Elsewhere Classified-United States Domestic (Reason Code 4854) > Acquirer Second Presentment > Refund previously issued (13 May 2025, pp.390-392)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Acquirer Second Presentment > Return policy disclosed (13 May 2025, pp.199-200)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "M10",
+      "network": "mastercard",
+      "style": "described",
+      "filter": "mastercard",
+      "family_rank": 8,
+      "strict_rank": null,
+      "reason_code_top1": false,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Goods or Services Not Provided > Acquirer Second Presentment (13 May 2025, p.153)",
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Acquirer Second Presentment > Goods or services were provided (13 May 2025, pp.153-154)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Goods or Services Not Provided (13 May 2025, pp.149-150)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Timeshares > Issuer Chargeback (13 May 2025, pp.338-339)",
+        "[search] Mastercard Chargeback Guide: Chargeback > Travel/Entertainment Services Cancelled/Returned and a Refund was Not Processed (13 May 2025, pp.739-740)"
+      ]
+    },
+    {
+      "config": "oracle",
+      "id": "M11",
+      "network": "mastercard",
+      "style": "explicit",
+      "filter": "mastercard",
+      "family_rank": 1,
+      "strict_rank": 1,
+      "reason_code_top1": true,
+      "top1_score": null,
+      "top5": [
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Counterfeit Goods > Acquirer Second Presentment (13 May 2025, p.247)",
+        "[structure] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Acquirer Second Presentment > Goods were not counterfeit (13 May 2025, pp.247-248)",
+        "[search] Mastercard Chargeback Guide: Chargeback > Counterfeit Goods (13 May 2025, p.741)",
+        "[search] Mastercard Chargeback Guide: Cardholder Dispute Chargeback (Message Reason Code 4853/53/4850/4854) > Counterfeit Goods > Issuer Chargeback (13 May 2025, pp.245-247)",
+        "[search] Mastercard Chargeback Guide: Goods or Services were not Provided > Pre-Compliance Case (13 May 2025, pp.1081-1085)"
+      ]
+    }
+  ]
+}

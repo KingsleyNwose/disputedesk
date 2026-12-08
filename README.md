@@ -14,7 +14,7 @@ The main deliverable is the **eval report**: measured retrieval quality, answer 
 
 ## Status
 
-Steps 1–5 done, plus v2 (heading fix + hybrid keyword/embedding search): family hit@5 0.80 → 0.92. Next: v3, a two-step lookup aimed at the strict (merchant-rule) score.
+Steps 1–5 done, plus two retrieval versions, all offline: v2 hybrid search (right reason code in the top 5: 0.80 → 0.92) and v3 two-step lookup (exact merchant rule in the top 5: 0.52 → **0.92**). Next: answer generation, once an API key is added.
 
 ## Roadmap
 
@@ -56,10 +56,15 @@ Each chunk is one rule section (Visa: one `ID#` rule; Mastercard: one bookmarked
 
 ```powershell
 python src/retrieve.py "Cardholder paid for merchandise that was never delivered" --k 5 --network visa
-python src/retrieve.py "..." --retriever dense   # embedding-only search (v1 behaviour)
+python src/retrieve.py "..." --retriever hybrid   # v2: search only
+python src/retrieve.py "..." --retriever dense    # v1: embedding search only
 ```
 
-Returns the top k *distinct* rule sections (parts of the same section are merged), each with a score and citation. Default search is **hybrid**: keyword search (BM25, plain Python, built from `chunks.jsonl` in memory) and embedding search each return their top 60 sections, which are combined by reciprocal rank fusion. `--network visa|mastercard` restricts results to one rulebook. Runs offline; ~0.1–0.3 s per hybrid search after a one-off load of ~10–20 s (embedding model + keyword index). From Python: `from retrieve import search`.
+Returns the top k *distinct* rule sections (parts of the same section are merged), each with a citation and a `source`. The default is **two-step** (v3):
+1. **Find the reason code.** Hybrid search: keyword search (BM25, plain Python, built from `chunks.jsonl` in memory) and embedding search each return their top 60 sections, combined by reciprocal rank fusion. The reason-code *families* of the top results, in rank order, are the candidates.
+2. **Look up what the merchant needs.** For the top 2 candidate families, the merchant-response sections are taken straight from the rulebook's structure (`source: structure`): Visa's response or pre-arbitration requirements and invalid-dispute grounds; Mastercard's *Acquirer Second Presentment* and its best-matching specific branch. Remaining slots are filled by search results (`source: search`).
+
+`--network visa|mastercard` restricts results to one rulebook. Runs offline; ~0.1–0.3 s per search after a one-off load of ~10–20 s (embedding model + keyword index). From Python: `from retrieve import search`.
 
 ## Test set (step 4)
 
@@ -85,8 +90,10 @@ python evals/check_test_cases.py   # validate labels against current chunks; wri
 ## Retrieval eval (step 5)
 
 ```powershell
-python evals/run_evals.py                     # hybrid search (default), ~40 s, no API key
-python evals/run_evals.py --retriever dense   # embedding-only, for comparison
+python evals/run_evals.py                                # v3 two-step, expand 2 (default), ~20 s, no API key
+python evals/run_evals.py --retriever twostep --expand 1
+python evals/run_evals.py --retriever hybrid             # v2, for comparison
+python evals/run_evals.py --retriever dense              # v1, for comparison
 ```
 
 Each run writes `evals/results/retrieval_<date>_<chunker>_<retriever>.json` and appends to `evals/results/summary.csv` (the version log).
@@ -95,28 +102,36 @@ The query is each notice's text as written; we check the top 10 distinct section
 
 ### Version history (25 in-scope cases, network detected from the notice text)
 
-| Run | Change | Family hit@5 | Family MRR | Strict hit@5 | Strict hit@10 | Strict MRR |
-|---|---|---|---|---|---|---|
-| A · `v1-section` · dense | baseline | 0.80 | 0.61 | 0.52 | 0.56 | 0.29 |
-| B · `v2-section` · dense | Mastercard heading fix only | 0.80 | 0.61 | 0.52 | 0.56 | 0.29 |
-| C · `v2-section` · hybrid | + keyword (BM25) search fused with embeddings | **0.92** | **0.77** | 0.52 | **0.68** | **0.36** |
+| Run | Change | Family hit@5 | Family MRR | Strict hit@1 | Strict hit@5 | Strict MRR | Reason code @1 |
+|---|---|---|---|---|---|---|---|
+| A · `v1-section` · dense | baseline | 0.80 | 0.61 | 0.16 | 0.52 | 0.29 | — |
+| B · `v2-section` · dense | Mastercard heading fix only | 0.80 | 0.61 | 0.16 | 0.52 | 0.29 | — |
+| C · `v2-section` · hybrid | + keyword (BM25) search fused with embeddings | 0.92 | 0.77 | 0.24 | 0.52 | 0.36 | 0.72* |
+| D · `v2-section` · twostep-1 | + merchant rules of the top reason code looked up from structure | 0.92 | 0.78 | 0.72 | 0.76 | 0.74 | 0.72 |
+| **E · `v2-section` · twostep-2** (default) | same, for the top 2 reason codes | **0.92** | **0.80** | **0.72** | **0.92** | **0.79** | 0.72 |
 
-| Slice | A → C family hit@5 | A → C strict hit@5 | A → C strict MRR |
+\*Reason code @1 = the first reason-code family in the results is the labelled one. It was added with v3; C's value is the same because two-step reads its reason codes from C's ranking.
+
+| Slice | A → E family hit@5 | A → E strict hit@5 | A → E strict MRR |
 |---|---|---|---|
-| Visa (14) | 0.93 → 1.00 | 0.71 → 0.64 | 0.40 → 0.48 |
-| Mastercard (11) | 0.64 → 0.82 | 0.27 → 0.36 | 0.14 → 0.21 |
-| Explicit notices (15) | 0.93 → 1.00 | 0.67 → 0.73 | 0.37 → 0.45 |
-| Described notices (10) | 0.60 → 0.80 | 0.30 → 0.20 | 0.17 → 0.24 |
+| Visa (14) | 0.93 → 1.00 | 0.71 → **1.00** | 0.40 → 0.86 |
+| Mastercard (11) | 0.64 → 0.82 | 0.27 → **0.82** | 0.14 → 0.71 |
+| Explicit notices (15) | 0.93 → 0.93 | 0.67 → **0.93** | 0.37 → 0.85 |
+| Described notices (10) | 0.60 → 0.90 | 0.30 → **0.90** | 0.17 → 0.70 |
 
 **What each change did:**
 - **B, heading fix:** corrected 11 of 836 Mastercard sections that started a few lines early. No measurable effect on retrieval, as predicted before the run. Kept for correctness, logged separately so it can't take credit for C.
 - **C, hybrid search:** the clear win for *finding the right reason code*. Family hit@5 rose 12 points, every Visa case now finds its condition in the top 5, and Mastercard rose 18 points. Keyword matching rewards exact terms ("4853", "Not Provided", "key-entered") that embeddings blur across near-identical sections. Example: M07 quotes "Goods or Services Not Provided" and went from not found in the top 10 to rank 3.
 - **The strict score barely moved at hit@5** (0.52 → 0.52) although MRR and hit@10 improved. Search now finds the right *reason code* almost every time but still often ranks the issuer-side text ("Dispute Reasons", "Issuer Chargeback") above the merchant-response rules. Better search alone won't close this gap, which motivates v3: once the reason code is found, fetch its merchant-response sections from the rulebook's structure.
 - Two cases dropped below rank 5 on the strict measure (V12 strict 3 → 7; described-notice strict hit@5 0.30 → 0.20), while their MRR still rose. This is reported, not hidden.
+- **D and E, two-step lookup:** the big win for *what the merchant needs*. Search is still used to identify the reason code, but the merchant-response rules are then fetched from the rulebook's structure instead of hoping search ranks them. The structural rule recovers 25/25 of the human-approved reason-code families and matches every approved Visa label exactly. Strict hit@5 rose 0.52 → 0.92 and strict MRR 0.36 → 0.79; every Visa case now gets its exact merchant rules in the top 5, Mastercard rose 0.36 → 0.82, and plain-language notices 0.20 → 0.90.
+- **Why two reason codes (E) is the default, not one (D):** strict hit@5 0.92 vs 0.76, with the same reason-code accuracy. The 7 cases where the first guess is wrong are near neighbours (Visa 10.3 vs 10.4 card-present vs card-absent; 12.6 vs 13.9 on the word "cash"; 13.3 vs 13.5; Mastercard sibling sub-types). Showing the merchant rules for the top two candidates catches most of them. The cost is that 4 of the top 5 slots are looked-up rules, so the reviewer must see which reason code each belongs to (the citation shows it).
+- **Strict hit@1 = reason code @1 = 0.72** in both D and E, as expected when looked-up rules come first: the first result is right exactly when the first reason-code guess is right. **Reason-code identification is now the bottleneck.** The 2 remaining strict misses (M07, M10) are both cases where the right reason code was ranked 3rd or lower.
+- *Sanity check:* before the run, structure alone was estimated to cap D at 0.72. D scored 0.76 because in M07 the right section was still found by plain search in a later slot. Checked and explained, not a bug.
 
 **Earlier findings that still hold:**
 1. **A free keyword network filter** matched a perfect (oracle) detector on this set, so an LLM isn't needed for network detection yet. With hybrid search, the filter gives the best MRR, though hit@5 flips for two cases right at the cut-off.
-2. **Plain-language notices are harder** than processor-style ones on the strict measure (0.20 vs 0.73 at hit@5).
+2. **Plain-language notices were much harder** with search alone (strict hit@5 0.20 vs 0.73 in run C). Two-step closes most of this gap (0.90 vs 0.93 in run E).
 3. **Abstention preview:** the top-1 embedding similarity of should-abstain notices (0.71–0.75) overlaps in-scope ones (0.72–0.88), so a score threshold alone can't produce "I don't know". Abstention needs explicit rules, e.g. an unsupported network or unknown reason code.
 
 

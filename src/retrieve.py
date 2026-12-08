@@ -2,9 +2,12 @@
 
 Usage:
     python src/retrieve.py "cardholder says they never received the goods" --k 5 --network visa
-    python src/retrieve.py "..." --retriever dense      # embedding search only (v1 behaviour)
+    python src/retrieve.py "..." --retriever hybrid     # v2: keyword + embedding search only
+    python src/retrieve.py "..." --retriever dense      # v1: embedding search only
 
-Default is hybrid: keyword (BM25) and embedding search fused by reciprocal rank.
+Default is twostep (v3): hybrid search (BM25 keyword + embedding, fused by reciprocal rank) finds the
+likely reason codes; the merchant-response sections of the top 2 are then looked up from the
+rulebook's structure and listed first, marked source=structure.
 No API key or paid API calls: the query is embedded with the same local model used by ingest.
 """
 
@@ -46,7 +49,7 @@ def _load():
     return model, client.get_collection(COLLECTION)
 
 
-RETRIEVERS = ("hybrid", "dense")
+RETRIEVERS = ("hybrid", "dense", "twostep")
 FUSION_DEPTH = 60  # sections taken from each retriever before fusing
 RRF_K = 60         # standard reciprocal-rank-fusion constant
 
@@ -123,12 +126,122 @@ def _fuse(*ranked_lists):
     return [{**best[sid], "score": round(scores[sid], 5)} for sid in order]
 
 
-def search(query, k=5, network=None, retriever="hybrid"):
+# ------------------------------------------------------- rulebook structure (for two-step lookup)
+
+VISA_CONDITION = re.compile(r"^(11\.\d+\.\d+)\.\d+ Dispute Condition [\d.]+:")
+VISA_RESPONSE = re.compile(r"must provide the following documentation or certification for a "
+                           r"(Dispute Response|pre-Arbitration attempt)", re.I)
+VISA_INVALID = re.compile(r"Invalid Disputes|A Dispute is invalid under Dispute Condition", re.I)
+SECOND_PRESENTMENT = " > Acquirer Second Presentment"
+
+
+@lru_cache(maxsize=1)
+def _structure():
+    """Map reason-code families to the sections a merchant needs, using only the rulebook's structure.
+
+    A family is a Visa dispute condition (e.g. 11.11.2 = 13.1) or a Mastercard section that has an
+    'Acquirer Second Presentment' child. Merchant sections are found by heading/text, not by number.
+    """
+    chunks = _bm25_index()[0]
+    first = {}  # section_id -> first chunk of that section
+    for c in chunks:
+        first.setdefault(c["section_id"], c)
+
+    visa, mc = {}, {}
+    for sid, c in first.items():
+        if c["doc"] == "visa":
+            m = VISA_CONDITION.match(c["section_path"])
+            if m:
+                visa.setdefault(m.group(1), {"response": None, "invalid": None})
+                body = c["text"].split("\n", 1)[-1]
+                slots = visa[m.group(1)]
+                # Keep the first match in document order: the merchant's own response step (.6),
+                # not a later pre-arbitration stage that uses similar wording.
+                if VISA_RESPONSE.search(body):
+                    slots["response"] = slots["response"] or sid
+                elif VISA_INVALID.search(c["section_path"]) or VISA_INVALID.search(body[:200]):
+                    slots["invalid"] = slots["invalid"] or sid
+        elif c["section_path"].endswith(SECOND_PRESENTMENT):
+            fam = c["section_path"][: -len(SECOND_PRESENTMENT)]
+            children = [s for s, x in first.items() if x["doc"] == "mastercard"
+                        and x["section_path"].startswith(c["section_path"] + " > ")
+                        and " > " not in x["section_path"][len(c["section_path"]) + 3:]]
+            mc[fam] = {"second_presentment": sid, "children": children}
+    return first, visa, mc
+
+
+def family_of(hit):
+    """The reason-code family a search result belongs to, or None (e.g. general rules, glossary)."""
+    _, visa, mc = _structure()
+    if hit["doc"] == "visa":
+        parts = hit["section_num"].split(".")
+        fam = ".".join(parts[:3])
+        return fam if len(parts) >= 4 and fam in visa else None
+    path = hit["section_path"]
+    return max((f for f in mc if path == f or path.startswith(f + " > ")), key=len, default=None)
+
+
+# Second-presentment branches that exist under almost every reason code. They are rarely the merchant's
+# real defence, and their generic wording would win any similarity contest, so prefer the specific ones.
+GENERIC_BRANCHES = ("Refund previously issued", "Invalid chargeback")
+
+
+def _best_child(query, children):
+    """The Mastercard second-presentment branch most similar to the query (embedding similarity),
+    preferring reason-code-specific branches over the generic ones."""
+    specific = [c for c in children if not c.endswith(tuple(" > " + g for g in GENERIC_BRANCHES))]
+    children = specific or children
+    if len(children) <= 1:
+        return children[0] if children else None
+    model, col = _load()
+    vec = model.encode([QUERY_PREFIX + query], normalize_embeddings=True).tolist()
+    res = col.query(query_embeddings=vec, n_results=1, where={"section_id": {"$in": children}})
+    return res["metadatas"][0][0]["section_id"] if res["metadatas"][0] else children[0]
+
+
+def merchant_sections(family, query):
+    """Section ids a merchant needs for this family: what to send, and the grounds to push back."""
+    _, visa, mc = _structure()
+    if family in visa:
+        ids = [visa[family]["response"], visa[family]["invalid"]]
+    else:
+        ids = [mc[family]["second_presentment"], _best_child(query, mc[family]["children"])]
+    return [i for i in ids if i]
+
+
+def _twostep(query, network, k, expand):
+    """Step 1: hybrid search identifies the likely reason-code families.
+    Step 2: put each family's merchant sections first (looked up from structure), then search results."""
+    first = _structure()[0]
+    base = _fuse(_dense(query, network, FUSION_DEPTH), _bm25(query, network, FUSION_DEPTH))[:20]
+    families = []
+    for h in base:
+        f = family_of(h)
+        if f and f not in families:
+            families.append(f)
+    out, seen = [], set()
+    for fam in families[:expand]:
+        for sid in merchant_sections(fam, query):
+            if sid not in seen:
+                seen.add(sid)
+                c = first[sid]
+                out.append({**_hit(c, c["text"], None), "source": "structure"})
+    for h in base:
+        if h["section_id"] not in seen:
+            seen.add(h["section_id"])
+            out.append({**h, "source": "search"})
+    return out[:k]
+
+
+def search(query, k=5, network=None, retriever="twostep", expand=2):
     """Return the k most relevant *distinct* rule sections for a query.
 
-    retriever="hybrid" (default) fuses keyword (BM25) and embedding search by reciprocal rank;
-    retriever="dense" is embedding search only. Long sections are stored as several parts; only the
-    best part of each section is kept, so k results always means k different sections.
+    retriever="twostep" (default, v3) uses hybrid search to find the likely reason codes, then puts the
+    merchant-response sections of the top `expand` of them first (chosen on eval: strict hit@5 0.92);
+    retriever="hybrid" fuses keyword (BM25) and embedding search by reciprocal rank;
+    retriever="dense" is embedding search only.
+    Long sections are stored as several parts; only the best part of each section is kept, so k
+    results always means k different sections. Each result carries its reason-code `family`.
     """
     if network is not None and network not in NETWORKS:
         raise ValueError(f"network must be one of {NETWORKS} or None, got {network!r}")
@@ -136,9 +249,11 @@ def search(query, k=5, network=None, retriever="hybrid"):
         raise ValueError(f"retriever must be one of {RETRIEVERS}, got {retriever!r}")
     if retriever == "dense":
         hits = _dense(query, network, k)
-    else:
+    elif retriever == "hybrid":
         hits = _fuse(_dense(query, network, FUSION_DEPTH), _bm25(query, network, FUSION_DEPTH))[:k]
-    return [{"rank": i, **h} for i, h in enumerate(hits, 1)]
+    else:
+        hits = _twostep(query, network, k, expand)
+    return [{"rank": i, "source": "search", **h, "family": family_of(h)} for i, h in enumerate(hits, 1)]
 
 
 def main():
@@ -146,18 +261,20 @@ def main():
     ap.add_argument("query")
     ap.add_argument("--k", type=int, default=5)
     ap.add_argument("--network", choices=NETWORKS)
-    ap.add_argument("--retriever", choices=RETRIEVERS, default="hybrid")
+    ap.add_argument("--retriever", choices=RETRIEVERS, default="twostep")
+    ap.add_argument("--expand", type=int, default=2, help="twostep only: reason-code families to expand")
     args = ap.parse_args()
 
     t0 = time.time()
     _load()
-    _bm25_index()
+    _structure()
     t1 = time.time()
-    results = search(args.query, args.k, args.network, args.retriever)
+    results = search(args.query, args.k, args.network, args.retriever, args.expand)
     t2 = time.time()
     for r in results:
         body = " ".join(r["text"].split("\n", 1)[-1].split())  # drop the path prefix line
-        print(f"{r['rank']}. [{r['score']:.3f}] {r['citation']}\n   {body[:150]}...")
+        score = "  rule " if r["score"] is None else f"{r['score']:.3f}"
+        print(f"{r['rank']}. [{score}] [{r['source']}] {r['citation']}\n   {body[:150]}...")
     print(f"\n(load {t1 - t0:.1f}s, search {t2 - t1:.2f}s)")
 
 

@@ -1,8 +1,10 @@
 """Run the eval suite against evals/test_cases.jsonl and write results to evals/results/.
 
 Usage:
-    python evals/run_evals.py                      # retrieval eval, hybrid search (default; no API key)
-    python evals/run_evals.py --retriever dense    # embedding-only search, for comparison
+    python evals/run_evals.py                              # retrieval eval, v3 two-step, expand 2 (default; no API key)
+    python evals/run_evals.py --retriever twostep --expand 1
+    python evals/run_evals.py --retriever hybrid           # v2, for comparison
+    python evals/run_evals.py --retriever dense            # v1, for comparison
 
 Retrieval eval: for each in-scope test case, search with the notice text and score whether a correct
 section is returned, at two levels (family = right reason code area, strict = exact sections the
@@ -76,7 +78,8 @@ def network_for(config, case):
 
 # --------------------------------------------------------------- retrieval
 
-def run_retrieval(retriever):
+def run_retrieval(retriever, expand=2):
+    label = f"twostep-{expand}" if retriever == "twostep" else retriever
     cases = [json.loads(l) for l in CASES.open(encoding="utf-8") if l.strip()]
     in_scope = [c for c in cases if c["in_scope"] and c["review"] in ("approved", "corrected")]
     abstain = [c for c in cases if not c["in_scope"]]
@@ -88,16 +91,20 @@ def run_retrieval(retriever):
         fam_ranks, strict_ranks, rows = [], [], []
         for case in in_scope:
             net = network_for(config, case)
-            results = search(case["notice"], k=K, network=net, retriever=retriever)
+            results = search(case["notice"], k=K, network=net, retriever=retriever, expand=expand)
             fam = first_rank(results, lambda r: r["doc"] == case["network"] and in_family(r, case["expected_family"]))
             strict = first_rank(results, lambda r: r["section_id"] in case["expected_sections"])
+            # Reason code @1: is the first reason-code family in the results the labelled one?
+            first_family = next((r["family"] for r in results if r["family"]), None)
             fam_ranks.append(fam)
             strict_ranks.append(strict)
             rows.append({"config": config, "id": case["id"], "network": case["network"], "style": case["style"],
                          "filter": net, "family_rank": fam, "strict_rank": strict,
+                         "reason_code_top1": first_family == case["expected_family"],
                          "top1_score": results[0]["score"] if results else None,
-                         "top5": [r["citation"] for r in results[:5]]})
+                         "top5": [f"[{r['source']}] {r['citation']}" for r in results[:5]]})
         metrics[config] = {"n": len(in_scope), "family": score(fam_ranks), "strict": score(strict_ranks),
+                           "reason_code@1": round(sum(r["reason_code_top1"] for r in rows) / len(rows), 3),
                            "breakdown": breakdown(rows)}
         per_case += rows
 
@@ -109,7 +116,7 @@ def run_retrieval(retriever):
                        "abstain_cases": {c["id"]: s for c, s in zip(abstain, top1_out)}}
 
     run = {"eval": "retrieval", "date": datetime.now().isoformat(timespec="seconds"), "commit": git_commit(),
-           "chunker_version": chunker_version, "retriever": retriever, "embed_model": EMBED_MODEL, "k": K,
+           "chunker_version": chunker_version, "retriever": label, "embed_model": EMBED_MODEL, "k": K,
            "n_in_scope": len(in_scope), "seconds": round(time.time() - t0, 1),
            "metrics": metrics, "abstain_preview": abstain_preview, "per_case": per_case}
     save(run)
@@ -149,7 +156,8 @@ def save(run):
     path.write_text(json.dumps(run, indent=2, ensure_ascii=False), encoding="utf-8")
 
     cols = ["date", "commit", "chunker_version", "retriever", "config", "n"] + \
-           [f"fam_hit@{k}" for k in KS] + ["fam_mrr"] + [f"strict_hit@{k}" for k in KS] + ["strict_mrr"]
+           [f"fam_hit@{k}" for k in KS] + ["fam_mrr"] + [f"strict_hit@{k}" for k in KS] + ["strict_mrr"] + \
+           ["reason_code@1"]
     migrate_summary(cols)
     new = not SUMMARY.exists()
     with SUMMARY.open("a", newline="", encoding="utf-8") as f:
@@ -159,22 +167,26 @@ def save(run):
         for config, m in run["metrics"].items():
             w.writerow([run["date"], run["commit"], run["chunker_version"], run["retriever"], config, m["n"]]
                        + [m["family"][f"hit@{k}"] for k in KS] + [m["family"]["mrr"]]
-                       + [m["strict"][f"hit@{k}"] for k in KS] + [m["strict"]["mrr"]])
+                       + [m["strict"][f"hit@{k}"] for k in KS] + [m["strict"]["mrr"]] + [m["reason_code@1"]])
     print(f"wrote {path.relative_to(ROOT)} and appended to {SUMMARY.relative_to(ROOT)}")
 
 
 def migrate_summary(cols):
-    """Older summary.csv files have no 'retriever' column; those runs were all dense. Add it in place."""
+    """Bring an older summary.csv up to the current columns, in place.
+
+    Runs logged before the 'retriever' column existed were all dense. Columns added later
+    (e.g. reason_code@1) are left blank for older runs rather than guessed.
+    """
     if not SUMMARY.exists():
         return
     rows = list(csv.DictReader(SUMMARY.open(encoding="utf-8")))
-    if rows and "retriever" in rows[0]:
+    if rows and list(rows[0].keys()) == cols:
         return
     with SUMMARY.open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=cols)
         w.writeheader()
         for r in rows:
-            w.writerow({**r, "retriever": "dense"})
+            w.writerow({c: r.get(c) or ("dense" if c == "retriever" else "") for c in cols})
 
 
 def report(run):
@@ -187,6 +199,8 @@ def report(run):
         for level in ("family", "strict"):
             s = m[level]
             print(f"{config:<9} {level:<7}" + "".join(f"{s[f'hit@{k}']:>8.2f}" for k in KS) + f"{s['mrr']:>8.2f}")
+    print("\nReason code @1 (first reason-code family found is the labelled one): "
+          + ", ".join(f"{c} {m['reason_code@1']:.2f}" for c, m in run["metrics"].items()))
     print("\nBreakdown (config = detected):")
     for k, v in run["metrics"]["detected"]["breakdown"].items():
         print(f"  {k:<20} n={v['n']:<3} family_hit@5={v['family_hit@5']:.2f}  strict_hit@5={v['strict_hit@5']:.2f}"
@@ -198,9 +212,10 @@ def report(run):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--retrieval", action="store_true", help="run the retrieval eval (default)")
-    ap.add_argument("--retriever", choices=("hybrid", "dense"), default="hybrid")
+    ap.add_argument("--retriever", choices=("twostep", "hybrid", "dense"), default="twostep")
+    ap.add_argument("--expand", type=int, default=2, help="twostep only: reason-code families to expand")
     args = ap.parse_args()
-    run_retrieval(args.retriever)
+    run_retrieval(args.retriever, args.expand)
 
 
 if __name__ == "__main__":
