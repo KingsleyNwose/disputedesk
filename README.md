@@ -14,7 +14,7 @@ The main deliverable is the **eval report**: measured retrieval quality, answer 
 
 ## Status
 
-Steps 1–3 done: skeleton, ingest (4,187 chunks) and local search. Next: the labelled test set.
+Steps 1–3 done: skeleton, ingest (4,187 chunks) and local search. Step 4: 30-case test set drafted, under review. Next: retrieval evals.
 
 ## Roadmap
 
@@ -59,6 +59,27 @@ python src/retrieve.py "Cardholder paid for merchandise that was never delivered
 ```
 
 Returns the top k *distinct* rule sections (parts of the same section are merged), each with a similarity score and citation. `--network visa|mastercard` restricts results to one rulebook. Runs offline; about 0.05 s per search after a few seconds of loading. From Python: `from retrieve import search`.
+
+## Test set (step 4)
+
+`evals/test_cases.jsonl` holds 30 synthetic dispute notices (no real merchant or cardholder data):
+
+| Group | Cases |
+|---|---|
+| Visa | 14: conditions 10.1, 10.3, 10.4 ×2, 11.2, 11.3, 12.5, 12.6 ×2, 13.1, 13.2, 13.3, 13.6, 13.7 |
+| Mastercard | 11: reason codes 4837 ×2, 4870, 4808, 4834 ×2, 4853 ×5 (Dual Message System) |
+| Should abstain | 5: Amex, Discover, a non-existent Visa code, a notice with no details, a non-dispute question |
+
+Notices come in two styles: `explicit` (processor notification with network and code) and `described` (the cardholder's complaint in plain words). Each case is labelled with the reason code, response deadline (Visa: 30 calendar days from the Dispute Processing Date; Mastercard: 45 calendar days from the chargeback settlement date), required evidence, and two retrieval targets:
+
+- `expected_family`: the reason code's whole branch of the rulebook (lenient match)
+- `expected_sections`: the exact sections a merchant needs to respond (strict match): for Visa, the condition's response or pre-arbitration requirements and its invalid-dispute grounds; for Mastercard, the matching *Acquirer Second Presentment* branch
+
+Labels were drafted from the rule text (looked up by heading, never via the search engine, so the answer key can't copy the system it grades) and are reviewed by a human before they count (`review` field).
+
+```powershell
+python evals/check_test_cases.py   # validate labels against current chunks; writes evals/test_cases_review.md
+```
 
 ## Source documents (not included)
 
