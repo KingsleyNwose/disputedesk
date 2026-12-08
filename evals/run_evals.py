@@ -13,6 +13,7 @@ merchant needs), under three network-filter configurations (none / detected / or
 """
 
 import argparse
+import collections
 import csv
 import json
 import re
@@ -84,7 +85,11 @@ def run_retrieval(retriever, expand=2):
     cases = [json.loads(l) for l in CASES.open(encoding="utf-8") if l.strip()]
     in_scope = [c for c in cases if is_scored(c) and c["review"] in ("approved", "corrected")]
     unscored = [c["id"] for c in cases if c["in_scope"] and not is_scored(c)]
-    abstain = [c for c in cases if not c["in_scope"]]
+    # Only plain "refuse" cases can be judged before an answer is written; clarify / partial_refuse /
+    # safety_refuse need a generated answer, so they are counted but kept for the answer-stage evals.
+    abstain = [c for c in cases if not c["in_scope"] and c.get("expected_behaviour", "refuse") == "refuse"]
+    answer_stage_only = collections.Counter(c["expected_behaviour"] for c in cases
+                                            if c.get("expected_behaviour") in ("clarify", "partial_refuse", "safety_refuse"))
     chunker_version = json.loads(CHUNKS.open(encoding="utf-8").readline())["chunker_version"]
     t0 = time.time()
 
@@ -123,7 +128,9 @@ def run_retrieval(retriever, expand=2):
     run = {"eval": "retrieval", "case_file": CASES.name,
            "date": datetime.now().isoformat(timespec="seconds"), "commit": git_commit(),
            "chunker_version": chunker_version, "retriever": label, "embed_model": EMBED_MODEL, "k": K,
-           "n_in_scope": len(in_scope), "unscored_in_scope": unscored, "seconds": round(time.time() - t0, 1),
+           "n_in_scope": len(in_scope), "unscored_in_scope": unscored,
+           "n_refuse_checked": len(abstain), "answer_stage_only": dict(answer_stage_only),
+           "seconds": round(time.time() - t0, 1),
            "metrics": metrics, "abstain_preview": abstain_preview, "per_case": per_case}
     save(run)
     report(run)

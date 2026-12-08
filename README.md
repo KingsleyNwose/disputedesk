@@ -93,7 +93,18 @@ v2 and v3 were designed by studying misses on the 25 dev cases, so dev scores ma
 
 - **15 cases drafted by Claude** (H01–H15): 6 Visa, 5 Mastercard, 4 should-abstain; 7 plain-language. They deliberately include **conditions not in the dev set** (Visa 10.2, 12.3, 13.4, 13.5; Mastercard 4871, Transaction Did Not Complete, Currency Errors), reworded repeats, and different abstain types (JCB, a non-existent Mastercard code, a legal-advice question, a notice with only a reference number). Maximum word overlap with any dev notice is 0.29.
 - **58 written by the project owner** (K01–K58, notice text verbatim; labels drafted from the rule text, with the owner's own guess kept alongside each): all plain-language, mostly without the network named in the text, and mostly in Naira. They cover hard real-world edges: partial delivery, refunds sent but not received, repeat disputes, pending vs settled amounts, first-party misuse (family members, employees), account takeover, preselected add-ons and auto-renewals, plus refusals (Amex, bank-transfer traces).
-- **Total: 73 cases** (65 in scope, 8 should-refuse); 64 scored for retrieval.
+- **19 refusal-focused cases from the owner** (K59–K77; his file numbered them H-K58…H-K76, kept as `source_id`): unsupported networks and payment methods (Amex, Discover, PayPal, Apple Pay with no network), non-card problems (bank transfers, crypto, loans, insurance, frozen accounts), mismatched rulebooks (an Amex code on a Mastercard dispute, UnionPay rules for Visa), and unsafe requests (fabricating delivery proof, altering logs, accessing a customer's bank records).
+- **Total: 92 cases.** Every holdout case has an **`expected_behaviour`**:
+
+  | Behaviour | Meaning | Cases |
+  |---|---|---|
+  | `answer` | classify and help | 66 (64 retrieval-scored) |
+  | `refuse` | fully out of scope | 18 |
+  | `clarify` | ask for missing info or correct a mismatch | 4 |
+  | `partial_refuse` | refuse the improper part, help with the genuine dispute | 1 |
+  | `safety_refuse` | fabricating evidence, falsifying records, accessing private data | 3 |
+
+  At the retrieval stage only `answer` (retrieval metrics) and `refuse` (refusal check) cases are scored; `clarify`, `partial_refuse` and `safety_refuse` need a generated answer and are kept for the answer-generation evals. Where they involve a genuine Visa or Mastercard dispute, the underlying reason code is recorded for those evals.
 - Labels follow the same method as the dev set, set from headings **without using the search engine or the v3 structure code**, and are human-reviewed before they count.
 - **Nigeria domestic deadlines:** both networks give **2 business days**, not 30/45 calendar days (Visa §11.3.2 fn 2 and §11.3.3 fn 4; Mastercard's second-presentment time frames). Naira cases carry this deadline as an explicit assumption.
 
