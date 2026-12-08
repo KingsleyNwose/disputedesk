@@ -14,7 +14,7 @@ The main deliverable is the **eval report**: measured retrieval quality, answer 
 
 ## Status
 
-Steps 1–5 done: skeleton, ingest (4,187 chunks), local search, a 30-case human-approved test set, and the baseline retrieval eval. Next: first retrieval improvement, measured before/after.
+Steps 1–5 done, plus v2 (heading fix + hybrid keyword/embedding search): family hit@5 0.80 → 0.92. Next: v3, a two-step lookup aimed at the strict (merchant-rule) score.
 
 ## Roadmap
 
@@ -56,9 +56,10 @@ Each chunk is one rule section (Visa: one `ID#` rule; Mastercard: one bookmarked
 
 ```powershell
 python src/retrieve.py "Cardholder paid for merchandise that was never delivered" --k 5 --network visa
+python src/retrieve.py "..." --retriever dense   # embedding-only search (v1 behaviour)
 ```
 
-Returns the top k *distinct* rule sections (parts of the same section are merged), each with a similarity score and citation. `--network visa|mastercard` restricts results to one rulebook. Runs offline; about 0.05 s per search after a few seconds of loading. From Python: `from retrieve import search`.
+Returns the top k *distinct* rule sections (parts of the same section are merged), each with a score and citation. Default search is **hybrid**: keyword search (BM25, plain Python, built from `chunks.jsonl` in memory) and embedding search each return their top 60 sections, which are combined by reciprocal rank fusion. `--network visa|mastercard` restricts results to one rulebook. Runs offline; ~0.1–0.3 s per hybrid search after a one-off load of ~10–20 s (embedding model + keyword index). From Python: `from retrieve import search`.
 
 ## Test set (step 4)
 
@@ -84,32 +85,40 @@ python evals/check_test_cases.py   # validate labels against current chunks; wri
 ## Retrieval eval (step 5)
 
 ```powershell
-python evals/run_evals.py   # ~20 s, no API key; writes evals/results/retrieval_<date>_<chunker>.json and appends summary.csv
+python evals/run_evals.py                     # hybrid search (default), ~40 s, no API key
+python evals/run_evals.py --retriever dense   # embedding-only, for comparison
 ```
 
-The query is each notice's text as written; we check the top 10 distinct sections. **Family** = right reason-code area found; **strict** = an exact section the merchant needs (response requirements / invalid-dispute grounds / second-presentment branch). **hit@k** = share of cases with a correct section in the top k; **MRR** rewards ranking it high (1st = 1, 2nd = ½ …).
+Each run writes `evals/results/retrieval_<date>_<chunker>_<retriever>.json` and appends to `evals/results/summary.csv` (the version log).
 
-### Baseline: chunker `v1-section`, 25 in-scope cases
+The query is each notice's text as written; we check the top 10 distinct sections. **Family** = right reason-code area found; **strict** = an exact section the merchant needs (response requirements / invalid-dispute grounds / second-presentment branch). **hit@k** = share of cases with a correct section in the top k; **MRR** rewards ranking it high (1st = 1, 2nd = ½ …). With 25 cases, **one case = 4 points**, so differences under ~8 points are within noise.
 
-| Network filter | Family hit@5 | Family MRR | Strict hit@5 | Strict MRR |
-|---|---|---|---|---|
-| none | 0.72 | 0.55 | 0.44 | 0.22 |
-| detected from notice text (keyword, no LLM) | **0.80** | **0.61** | **0.52** | **0.29** |
-| oracle (labelled network) | 0.80 | 0.61 | 0.52 | 0.29 |
+### Version history (25 in-scope cases, network detected from the notice text)
 
-| Slice (detected filter) | n | Family hit@5 | Strict hit@5 |
+| Run | Change | Family hit@5 | Family MRR | Strict hit@5 | Strict hit@10 | Strict MRR |
+|---|---|---|---|---|---|---|
+| A · `v1-section` · dense | baseline | 0.80 | 0.61 | 0.52 | 0.56 | 0.29 |
+| B · `v2-section` · dense | Mastercard heading fix only | 0.80 | 0.61 | 0.52 | 0.56 | 0.29 |
+| C · `v2-section` · hybrid | + keyword (BM25) search fused with embeddings | **0.92** | **0.77** | 0.52 | **0.68** | **0.36** |
+
+| Slice | A → C family hit@5 | A → C strict hit@5 | A → C strict MRR |
 |---|---|---|---|
-| Visa | 14 | 0.93 | 0.71 |
-| Mastercard | 11 | 0.64 | 0.27 |
-| Explicit notices | 15 | 0.93 | 0.67 |
-| Described (plain-language) notices | 10 | 0.60 | 0.30 |
+| Visa (14) | 0.93 → 1.00 | 0.71 → 0.64 | 0.40 → 0.48 |
+| Mastercard (11) | 0.64 → 0.82 | 0.27 → 0.36 | 0.14 → 0.21 |
+| Explicit notices (15) | 0.93 → 1.00 | 0.67 → 0.73 | 0.37 → 0.45 |
+| Described notices (10) | 0.60 → 0.80 | 0.30 → 0.20 | 0.17 → 0.24 |
 
-**What the baseline says:**
-1. **A free keyword network filter is worth +8 points** and matches a perfect detector on this set, so no LLM is needed for network detection yet. (Caveat: these notices name the network fairly often; real ones may not.)
-2. **Search finds the right reason code far more often than the exact merchant rule** (0.80 vs 0.52). Notices describe the cardholder's complaint, which matches the issuer-side text ("Dispute Reasons", "Issuer Chargeback") better than the merchant-side response rules. The response rules sit at a fixed place under each reason code, so they could be looked up from the structure once the reason code is found instead of hoping search ranks them.
-3. **Mastercard is the weak spot** (strict 0.27). Three causes are visible in the misses: near-identical rules in other chapters (Single Message System, US-domestic, compliance) outrank the main chapter; sibling sub-types of 4853 get confused (Not Provided vs Not as Described); and some chunks start a few lines early because of the heading bug noted in step 4.
-4. **Plain-language notices are much harder** (strict 0.30 vs 0.67), e.g. "paid in cash at the hotel" lands on the ATM *Non-Receipt of Cash* rule.
-5. **Abstention preview:** the top-1 similarity of should-abstain notices (0.71–0.75) overlaps in-scope ones (0.72–0.88), so a score threshold alone can't produce "I don't know". Abstention needs explicit rules, e.g. an unsupported network or unknown reason code.
+**What each change did:**
+- **B, heading fix:** corrected 11 of 836 Mastercard sections that started a few lines early. No measurable effect on retrieval, as predicted before the run. Kept for correctness, logged separately so it can't take credit for C.
+- **C, hybrid search:** the clear win for *finding the right reason code*. Family hit@5 rose 12 points, every Visa case now finds its condition in the top 5, and Mastercard rose 18 points. Keyword matching rewards exact terms ("4853", "Not Provided", "key-entered") that embeddings blur across near-identical sections. Example: M07 quotes "Goods or Services Not Provided" and went from not found in the top 10 to rank 3.
+- **The strict score barely moved at hit@5** (0.52 → 0.52) although MRR and hit@10 improved. Search now finds the right *reason code* almost every time but still often ranks the issuer-side text ("Dispute Reasons", "Issuer Chargeback") above the merchant-response rules. Better search alone won't close this gap, which motivates v3: once the reason code is found, fetch its merchant-response sections from the rulebook's structure.
+- Two cases dropped below rank 5 on the strict measure (V12 strict 3 → 7; described-notice strict hit@5 0.30 → 0.20), while their MRR still rose. This is reported, not hidden.
+
+**Earlier findings that still hold:**
+1. **A free keyword network filter** matched a perfect (oracle) detector on this set, so an LLM isn't needed for network detection yet. With hybrid search, the filter gives the best MRR, though hit@5 flips for two cases right at the cut-off.
+2. **Plain-language notices are harder** than processor-style ones on the strict measure (0.20 vs 0.73 at hit@5).
+3. **Abstention preview:** the top-1 embedding similarity of should-abstain notices (0.71–0.75) overlaps in-scope ones (0.72–0.88), so a score threshold alone can't produce "I don't know". Abstention needs explicit rules, e.g. an unsupported network or unknown reason code.
+
 
 ## Source documents (not included)
 

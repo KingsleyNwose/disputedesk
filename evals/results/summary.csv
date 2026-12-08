@@ -1,4 +1,10 @@
-date,commit,chunker_version,config,n,fam_hit@1,fam_hit@3,fam_hit@5,fam_hit@10,fam_mrr,strict_hit@1,strict_hit@3,strict_hit@5,strict_hit@10,strict_mrr
-2026-12-08T12:01:00,dfb3d10,v1-section,none,25,0.44,0.72,0.72,0.72,0.553,0.12,0.28,0.44,0.48,0.224
-2026-12-08T12:01:00,dfb3d10,v1-section,detected,25,0.48,0.8,0.8,0.8,0.613,0.16,0.4,0.52,0.56,0.287
-2026-12-08T12:01:00,dfb3d10,v1-section,oracle,25,0.48,0.8,0.8,0.8,0.613,0.16,0.4,0.52,0.56,0.287
+date,commit,chunker_version,retriever,config,n,fam_hit@1,fam_hit@3,fam_hit@5,fam_hit@10,fam_mrr,strict_hit@1,strict_hit@3,strict_hit@5,strict_hit@10,strict_mrr
+2026-12-08T12:01:00,dfb3d10,v1-section,dense,none,25,0.44,0.72,0.72,0.72,0.553,0.12,0.28,0.44,0.48,0.224
+2026-12-08T12:01:00,dfb3d10,v1-section,dense,detected,25,0.48,0.8,0.8,0.8,0.613,0.16,0.4,0.52,0.56,0.287
+2026-12-08T12:01:00,dfb3d10,v1-section,dense,oracle,25,0.48,0.8,0.8,0.8,0.613,0.16,0.4,0.52,0.56,0.287
+2026-12-08T12:36:33,b89f08b,v2-section,dense,none,25,0.44,0.72,0.72,0.72,0.553,0.12,0.32,0.44,0.48,0.227
+2026-12-08T12:36:33,b89f08b,v2-section,dense,detected,25,0.48,0.8,0.8,0.8,0.613,0.16,0.4,0.52,0.56,0.287
+2026-12-08T12:36:33,b89f08b,v2-section,dense,oracle,25,0.48,0.8,0.8,0.8,0.613,0.16,0.4,0.52,0.56,0.287
+2026-12-08T12:37:13,b89f08b,v2-section,hybrid,none,25,0.6,0.84,1.0,1.0,0.741,0.16,0.44,0.6,0.64,0.314
+2026-12-08T12:37:13,b89f08b,v2-section,hybrid,detected,25,0.64,0.92,0.92,1.0,0.773,0.24,0.48,0.52,0.68,0.364
+2026-12-08T12:37:13,b89f08b,v2-section,hybrid,oracle,25,0.64,0.92,0.92,1.0,0.773,0.24,0.48,0.52,0.68,0.364

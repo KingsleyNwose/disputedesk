@@ -1,8 +1,8 @@
 """Run the eval suite against evals/test_cases.jsonl and write results to evals/results/.
 
 Usage:
-    python evals/run_evals.py              # retrieval eval (default; no API key needed)
-    python evals/run_evals.py --retrieval
+    python evals/run_evals.py                      # retrieval eval, hybrid search (default; no API key)
+    python evals/run_evals.py --retriever dense    # embedding-only search, for comparison
 
 Retrieval eval: for each in-scope test case, search with the notice text and score whether a correct
 section is returned, at two levels (family = right reason code area, strict = exact sections the
@@ -76,7 +76,7 @@ def network_for(config, case):
 
 # --------------------------------------------------------------- retrieval
 
-def run_retrieval():
+def run_retrieval(retriever):
     cases = [json.loads(l) for l in CASES.open(encoding="utf-8") if l.strip()]
     in_scope = [c for c in cases if c["in_scope"] and c["review"] in ("approved", "corrected")]
     abstain = [c for c in cases if not c["in_scope"]]
@@ -88,7 +88,7 @@ def run_retrieval():
         fam_ranks, strict_ranks, rows = [], [], []
         for case in in_scope:
             net = network_for(config, case)
-            results = search(case["notice"], k=K, network=net)
+            results = search(case["notice"], k=K, network=net, retriever=retriever)
             fam = first_rank(results, lambda r: r["doc"] == case["network"] and in_family(r, case["expected_family"]))
             strict = first_rank(results, lambda r: r["section_id"] in case["expected_sections"])
             fam_ranks.append(fam)
@@ -102,13 +102,14 @@ def run_retrieval():
         per_case += rows
 
     # Abstention preview: how confident is search on cases that should get "I don't know"?
-    top1_in = [r["top1_score"] for r in per_case if r["config"] == "none"]
-    top1_out = [search(c["notice"], k=1)[0]["score"] for c in abstain]
+    # Always uses dense cosine similarity, which is comparable across runs (fused scores are not).
+    top1_in = [search(c["notice"], k=1, retriever="dense")[0]["score"] for c in in_scope]
+    top1_out = [search(c["notice"], k=1, retriever="dense")[0]["score"] for c in abstain]
     abstain_preview = {"in_scope_top1": summary_stats(top1_in), "abstain_top1": summary_stats(top1_out),
                        "abstain_cases": {c["id"]: s for c, s in zip(abstain, top1_out)}}
 
     run = {"eval": "retrieval", "date": datetime.now().isoformat(timespec="seconds"), "commit": git_commit(),
-           "chunker_version": chunker_version, "embed_model": EMBED_MODEL, "k": K,
+           "chunker_version": chunker_version, "retriever": retriever, "embed_model": EMBED_MODEL, "k": K,
            "n_in_scope": len(in_scope), "seconds": round(time.time() - t0, 1),
            "metrics": metrics, "abstain_preview": abstain_preview, "per_case": per_case}
     save(run)
@@ -144,25 +145,41 @@ def git_commit():
 def save(run):
     RESULTS.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M")
-    path = RESULTS / f"retrieval_{stamp}_{run['chunker_version']}.json"
+    path = RESULTS / f"retrieval_{stamp}_{run['chunker_version']}_{run['retriever']}.json"
     path.write_text(json.dumps(run, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    cols = ["date", "commit", "chunker_version", "config", "n"] + \
+    cols = ["date", "commit", "chunker_version", "retriever", "config", "n"] + \
            [f"fam_hit@{k}" for k in KS] + ["fam_mrr"] + [f"strict_hit@{k}" for k in KS] + ["strict_mrr"]
+    migrate_summary(cols)
     new = not SUMMARY.exists()
     with SUMMARY.open("a", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         if new:
             w.writerow(cols)
         for config, m in run["metrics"].items():
-            w.writerow([run["date"], run["commit"], run["chunker_version"], config, m["n"]]
+            w.writerow([run["date"], run["commit"], run["chunker_version"], run["retriever"], config, m["n"]]
                        + [m["family"][f"hit@{k}"] for k in KS] + [m["family"]["mrr"]]
                        + [m["strict"][f"hit@{k}"] for k in KS] + [m["strict"]["mrr"]])
     print(f"wrote {path.relative_to(ROOT)} and appended to {SUMMARY.relative_to(ROOT)}")
 
 
+def migrate_summary(cols):
+    """Older summary.csv files have no 'retriever' column; those runs were all dense. Add it in place."""
+    if not SUMMARY.exists():
+        return
+    rows = list(csv.DictReader(SUMMARY.open(encoding="utf-8")))
+    if rows and "retriever" in rows[0]:
+        return
+    with SUMMARY.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=cols)
+        w.writeheader()
+        for r in rows:
+            w.writerow({**r, "retriever": "dense"})
+
+
 def report(run):
-    print(f"\nRetrieval eval | {run['n_in_scope']} cases | chunker {run['chunker_version']} | commit {run['commit']} "
+    print(f"\nRetrieval eval | {run['n_in_scope']} cases | chunker {run['chunker_version']} | "
+          f"retriever {run['retriever']} | commit {run['commit']} "
           f"| {run['seconds']}s\n")
     head = f"{'config':<9} {'level':<7}" + "".join(f"{'hit@' + str(k):>8}" for k in KS) + f"{'MRR':>8}"
     print(head + "\n" + "-" * len(head))
@@ -181,8 +198,9 @@ def report(run):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--retrieval", action="store_true", help="run the retrieval eval (default)")
-    ap.parse_args()
-    run_retrieval()
+    ap.add_argument("--retriever", choices=("hybrid", "dense"), default="hybrid")
+    args = ap.parse_args()
+    run_retrieval(args.retriever)
 
 
 if __name__ == "__main__":

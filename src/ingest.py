@@ -23,7 +23,8 @@ CHUNKS_PATH = ROOT / "data" / "processed" / "chunks.jsonl"
 CHROMA_PATH = ROOT / "chroma"
 COLLECTION = "rules"
 EMBED_MODEL = "BAAI/bge-small-en-v1.5"
-CHUNKER_VERSION = "v1-section"
+# v1-section: first version. v2-section: Mastercard headings never matched on list-item lines.
+CHUNKER_VERSION = "v2-section"
 
 # The embedding model reads at most 512 tokens. Dense rule text (tables, codes) runs up to
 # ~1.65 tokens per word, so cap each whole chunk (path prefix + body) at 280 words.
@@ -122,6 +123,7 @@ def mastercard_pages(reader, start_page, chapter_names):
 
 # ------------------------------------------------------------ section splitting
 
+LIST_MARKER = re.compile(r"^\s*([•–▪\-]|\d+\.\s)")  # bullet or "1. " numbered list item
 VISA_HEADING = re.compile(r"^(\d{1,2}(?:\.\d+)+)\s+(\S.*)$")
 VISA_ID = re.compile(r"^ID#\s*(\d{7})")
 
@@ -193,6 +195,8 @@ def mastercard_sections(reader, cfg):
         start = max(from_idx, page_first_idx.get(page, from_idx))
         end = page_first_idx.get(page + 2, len(stream))
         for j in range(start, min(end, len(stream))):
+            if LIST_MARKER.match(stream[j][1]):
+                continue  # a bullet that repeats the next heading's words is not the heading (v2 fix)
             cand = norm(stream[j][1])
             if not cand:
                 continue
