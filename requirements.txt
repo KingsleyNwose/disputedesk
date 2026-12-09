@@ -4,3 +4,5 @@ python-dotenv==1.2.4       # loads ANTHROPIC_API_KEY from .env
 pypdf==7.2.0               # extracts text from rulebook PDFs
 sentence-transformers==6.3.0  # free local embeddings (bge-small); pulls in PyTorch
 chromadb==1.5.9            # local file-based vector store
+streamlit==1.68.0          # local app (Search and Review tabs)
+pymupdf==2.2               # renders PDF pages and highlights cited text in the Review tab

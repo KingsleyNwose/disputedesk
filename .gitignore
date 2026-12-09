@@ -23,3 +23,6 @@ evals/*_review.md
 # --- OS clutter ---
 .DS_Store
 Thumbs.db
+
+# Claude Code local settings (e.g. app preview config)
+.claude/

@@ -1,0 +1,3 @@
+[browser]
+# Streamlit sends anonymous usage statistics by default; keep everything local.
+gatherUsageStats = false

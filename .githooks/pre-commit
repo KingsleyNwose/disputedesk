@@ -1,0 +1,38 @@
+#!/bin/sh
+# Block a commit if any test-case label is broken or any quoted citation is not on its cited page.
+# Activate once per clone:  git config core.hooksPath .githooks
+# Python: $DISPUTEDESK_PYTHON if set, else the project's .venv.
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT" || exit 1
+
+if [ -n "$DISPUTEDESK_PYTHON" ]; then
+  PY="$DISPUTEDESK_PYTHON"
+elif [ -x ".venv/Scripts/python.exe" ]; then
+  PY=".venv/Scripts/python.exe"
+elif [ -x ".venv/bin/python" ]; then
+  PY=".venv/bin/python"
+else
+  echo "pre-commit: no .venv found; set DISPUTEDESK_PYTHON or create the venv (see README)." >&2
+  exit 1
+fi
+export PYTHONIOENCODING=utf-8
+
+echo "pre-commit: validating test-case labels..."
+for f in evals/test_cases.jsonl evals/test_cases_holdout.jsonl; do
+  [ -f "$f" ] || continue
+  out="$("$PY" evals/check_test_cases.py "$f" 2>&1)"
+  if [ $? -ne 0 ]; then
+    echo "$out" >&2
+    echo "pre-commit: label validation FAILED for $f — commit blocked." >&2
+    exit 1
+  fi
+done
+
+echo "pre-commit: checking quoted citations against the PDFs..."
+"$PY" evals/check_citations.py
+if [ $? -ne 0 ]; then
+  echo "pre-commit: citation check FAILED — commit blocked." >&2
+  exit 1
+fi
+echo "pre-commit: all checks passed."

@@ -43,6 +43,31 @@ pip install -r requirements.txt
 copy .env.example .env   # paste your Anthropic API key here (only needed for answer generation, not steps 2–5)
 ```
 
+## Local app
+
+```powershell
+.venv\Scripts\python -m streamlit run app.py
+```
+
+Opens in your browser at http://localhost:8501. Runs entirely on your computer (no API key; Streamlit usage statistics turned off in `.streamlit/config.toml`). The first search takes about a minute while the embedding model loads; after that searches take well under a second.
+
+- **Search:** paste a dispute notice and see the retrieved rule sections with score, source (looked up from the rulebook structure, or found by search), network, citation with pages, and reason-code family. Network is auto-detected from the text or chosen by hand; retriever is two-step (default), hybrid or embedding-only.
+- **Review:** browse every dev and holdout case with filters (behaviour, network, author). Each quoted citation's PDF page is rendered with the quote **highlighted**, and each expected section's first page is shown, so a label can be checked against the source without opening the PDF.
+
+## Citation check (runs before every commit)
+
+```powershell
+.venv\Scripts\python evals\check_citations.py
+```
+
+Fails if any quoted citation in the test cases (text in quotes that names a page, e.g. a deadline's Time Frame wording) isn't found on its cited page of the right rulebook. A versioned git hook, `.githooks/pre-commit`, runs it together with the label validator and blocks the commit on failure. Activate it once per clone:
+
+```powershell
+git config core.hooksPath .githooks
+```
+
+If the rulebook PDFs aren't present, the citation check is skipped with a warning.
+
 ## Run ingest (step 2)
 
 ```powershell
@@ -198,7 +223,10 @@ src/answer.py        prompt, model call, cited answer
 evals/test_cases.jsonl   synthetic, labelled dispute notices
 evals/run_evals.py   runs the eval suite
 evals/results/       one results file per run
-app.py               Streamlit UI (later)
+app.py               Streamlit app: Search and Review tabs
+evals/check_citations.py   checks every quoted citation against its cited PDF page
+evals/tools/         label-maintenance scripts (rerun-safe)
+.githooks/pre-commit runs the label validator and citation check before each commit
 ```
 
 ## Test data
