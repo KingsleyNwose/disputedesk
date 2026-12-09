@@ -154,6 +154,24 @@ def main():
             print(f"max word overlap between two cases in this file: {top[2]:.2f} ({top[0]} vs {top[1]})"
                   + (f" — {len(close)} pair(s) at or above {NEAR_COPY}: {close}" if close else ""))
 
+    # ---- leak guard: the dev set must not copy the held-out set (reports IDs and overlap only, never holdout text)
+    holdout_path = ROOT / "evals" / "test_cases_holdout.jsonl"
+    if CASES.resolve() == dev_path.resolve() and holdout_path.exists():
+        holdout = load_jsonl(holdout_path)
+        holdout_ids = {h["id"] for h in holdout}
+        worst = (0.0, None, None)
+        for case in cases:
+            if case.get("id") in holdout_ids:
+                errors.append(f"{case['id']}: id also used in the holdout set")
+            for h in holdout:
+                ov = word_overlap(case.get("notice", ""), h["notice"])
+                if ov >= NEAR_COPY:
+                    errors.append(f"{case.get('id')}: dev notice is a near-copy of holdout case {h['id']} (overlap {ov:.2f})")
+                if ov > worst[0]:
+                    worst = (ov, case.get("id"), h["id"])
+        print(f"leak guard: max word overlap between a dev and a holdout notice: {worst[0]:.2f} "
+              f"({worst[1]} vs {worst[2]}; near-copy threshold {NEAR_COPY})")
+
     # ---- summary
     count = collections.Counter
     print(f"{len(cases)} cases | in scope {sum(c['in_scope'] for c in cases)} | abstain {sum(not c['in_scope'] for c in cases)}"
