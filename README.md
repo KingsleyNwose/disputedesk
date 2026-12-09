@@ -183,6 +183,35 @@ What the holdout says:
 4. **Reason-code identification is the bottleneck** (0.32), as dev suggested, and much worse on unseen wording.
 5. **Abstention:** refuse cases' top-1 similarity (median 0.74) is indistinguishable from in-scope cases (0.73); "I don't know" needs explicit rules, not a score threshold.
 
+### v4 candidates: designed on the expanded dev set, decision rule fixed before the holdout run
+
+The dev set was expanded to 55 cases (45 retrieval-scored) with 25 plain-language notices written by the project owner (N01–N25), checked against the holdout by a leak guard. Three candidates were built in behind options; **v3 stays the default** until the rule below says otherwise:
+
+- **stated-code:** if the notice names a reason code (Visa 10.1–13.9, Mastercard 48xx), that code's families are ranked first.
+- **rrf-k10:** reason-code families are ranked by Σ 1/(10 + best rank in each list), so a #1 in one search counts far more than middling ranks in both.
+- **sentence chunks (chunker `v3-sentence`):** long sections are split at sentence ends; mid-sentence splits drop from 925 to 15. Built into its own store (`python src/ingest.py --chunker v3`).
+
+*Dev results (45 scored cases; network supplied unless noted):*
+
+| Configuration | Strict hit@1 | Strict hit@5 | Strict MRR | Reason code @1 | Strict hit@5, detected |
+|---|---|---|---|---|---|
+| v3 (current) | 0.51 | 0.71 | 0.59 | 0.51 | 0.64 |
+| + stated-code | 0.53 | 0.71 | 0.60 | 0.53 | 0.64 |
+| + rrf-k10 | 0.58 | 0.69 | 0.62 | 0.58 | 0.58 |
+| + sentence chunks | 0.44 | 0.69 | 0.53 | 0.44 | 0.56 |
+| rrf-k10 + sentence | 0.58 | 0.76 | 0.64 | 0.58 | 0.60 |
+| **v4 = all three** | **0.58** | **0.76** | **0.64** | **0.58** | 0.60 |
+
+- The **stated-code rule had no effect on dev beyond one original case**: none of the 20 new notices names a code, and v4 equals rrf-k10 + sentence. It is kept because real processor notifications usually state the code.
+- **Neither of the other two fixes helps alone; together they do** (strict hit@5 0.71 → 0.76; the owner's new cases 0.45 → 0.60). A combined-only gain is fragile, hence the holdout check.
+- Caveat: the vector index is approximate, so two builds of identical chunks can differ on borderline queries. A rebuilt v3 store moved one dev case in one cell ("sentence chunks, detected": 0.53 in the exploratory build, 0.56 in the project build). The project build is the record.
+
+**Decision rule (committed before the holdout run):** adopt v4 only if, on the holdout,
+1. strict hit@5 **with the network supplied is higher than v3's 0.61**, **and**
+2. strict hit@5 **with the network detected drops by no more than 0.05** from v3's 0.42 (i.e. stays at or above 0.37).
+
+Otherwise keep v3 and report v4 as tried and rejected. The holdout run is a single run from tag `holdout-v4-frozen`, aggregate-only (no per-case output), with one row per fix alone, rrf-k10 + sentence, and v4.
+
 ## Retrieval eval (step 5)
 
 ```powershell

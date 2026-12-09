@@ -30,23 +30,29 @@ from functools import lru_cache
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ingest import CHROMA_PATH, CHUNKS_PATH, COLLECTION, EMBED_MODEL  # noqa: E402  (single source of truth)
+from ingest import COLLECTION, EMBED_MODEL, STORES  # noqa: E402  (single source of truth)
 
 # bge models expect this prefix on queries (not on documents).
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 NETWORKS = ("visa", "mastercard")
+FAMILY_RANKS = ("rrf", "rrf10")
+DEFAULT_STORE = "v2"  # chunker v2-section; v3-sentence is a v4 candidate (python src/ingest.py --chunker v3)
 
 
 @lru_cache(maxsize=1)
-def _load():
-    """Load the embedding model and Chroma collection once per process."""
+def _model():
+    from sentence_transformers import SentenceTransformer
+    return SentenceTransformer(EMBED_MODEL)
+
+
+@lru_cache(maxsize=None)
+def _load(store=DEFAULT_STORE):
+    """Load the embedding model (once) and the given store's Chroma collection (once per store)."""
     import chromadb
     from chromadb.config import Settings
-    from sentence_transformers import SentenceTransformer
 
-    model = SentenceTransformer(EMBED_MODEL)
-    client = chromadb.PersistentClient(path=str(CHROMA_PATH), settings=Settings(anonymized_telemetry=False))
-    return model, client.get_collection(COLLECTION)
+    client = chromadb.PersistentClient(path=str(STORES[store][1]), settings=Settings(anonymized_telemetry=False))
+    return _model(), client.get_collection(COLLECTION)
 
 
 RETRIEVERS = ("hybrid", "dense", "twostep")
@@ -59,9 +65,9 @@ def _hit(meta, text, score):
             "section_num": meta["section_num"], "section_path": meta["section_path"], "text": text}
 
 
-def _dense(query, network, depth):
+def _dense(query, network, depth, store=DEFAULT_STORE):
     """Embedding search: up to `depth` distinct sections, best-scoring part of each."""
-    model, col = _load()
+    model, col = _load(store)
     vec = model.encode([QUERY_PREFIX + query], normalize_embeddings=True).tolist()
     res = col.query(query_embeddings=vec, n_results=depth * 4,  # over-fetch: parts of one section rank together
                     where={"doc": network} if network else None)
@@ -80,10 +86,10 @@ def _dense(query, network, depth):
 TOKEN = re.compile(r"[a-z0-9]+")
 
 
-@lru_cache(maxsize=1)
-def _bm25_index():
-    """Build an in-memory BM25 index over chunks.jsonl (same chunks as the vector store)."""
-    chunks = [json.loads(l) for l in CHUNKS_PATH.open(encoding="utf-8")]
+@lru_cache(maxsize=None)
+def _bm25_index(store=DEFAULT_STORE):
+    """Build an in-memory BM25 index over the store's chunks file (same chunks as its vector store)."""
+    chunks = [json.loads(l) for l in STORES[store][0].open(encoding="utf-8")]
     tfs = [Counter(TOKEN.findall(c["text"].lower())) for c in chunks]
     lengths = [sum(tf.values()) for tf in tfs]
     df = Counter(w for tf in tfs for w in tf)
@@ -92,9 +98,9 @@ def _bm25_index():
     return chunks, tfs, lengths, sum(lengths) / n, idf
 
 
-def _bm25(query, network, depth, k1=1.2, b=0.75):
+def _bm25(query, network, depth, k1=1.2, b=0.75, store=DEFAULT_STORE):
     """Keyword search with standard BM25 scoring: up to `depth` distinct sections."""
-    chunks, tfs, lengths, avg_len, idf = _bm25_index()
+    chunks, tfs, lengths, avg_len, idf = _bm25_index(store)
     terms = set(TOKEN.findall(query.lower()))
     scored = []
     for c, tf, length in zip(chunks, tfs, lengths):
@@ -135,14 +141,14 @@ VISA_INVALID = re.compile(r"Invalid Disputes|A Dispute is invalid under Dispute 
 SECOND_PRESENTMENT = " > Acquirer Second Presentment"
 
 
-@lru_cache(maxsize=1)
-def _structure():
+@lru_cache(maxsize=None)
+def _structure(store=DEFAULT_STORE):
     """Map reason-code families to the sections a merchant needs, using only the rulebook's structure.
 
     A family is a Visa dispute condition (e.g. 11.11.2 = 13.1) or a Mastercard section that has an
     'Acquirer Second Presentment' child. Merchant sections are found by heading/text, not by number.
     """
-    chunks = _bm25_index()[0]
+    chunks = _bm25_index(store)[0]
     first = {}  # section_id -> first chunk of that section
     for c in chunks:
         first.setdefault(c["section_id"], c)
@@ -170,9 +176,9 @@ def _structure():
     return first, visa, mc
 
 
-def family_of(hit):
+def family_of(hit, store=DEFAULT_STORE):
     """The reason-code family a search result belongs to, or None (e.g. general rules, glossary)."""
-    _, visa, mc = _structure()
+    _, visa, mc = _structure(store)
     if hit["doc"] == "visa":
         parts = hit["section_num"].split(".")
         fam = ".".join(parts[:3])
@@ -186,42 +192,93 @@ def family_of(hit):
 GENERIC_BRANCHES = ("Refund previously issued", "Invalid chargeback")
 
 
-def _best_child(query, children):
+def _best_child(query, children, store=DEFAULT_STORE):
     """The Mastercard second-presentment branch most similar to the query (embedding similarity),
     preferring reason-code-specific branches over the generic ones."""
     specific = [c for c in children if not c.endswith(tuple(" > " + g for g in GENERIC_BRANCHES))]
     children = specific or children
     if len(children) <= 1:
         return children[0] if children else None
-    model, col = _load()
+    model, col = _load(store)
     vec = model.encode([QUERY_PREFIX + query], normalize_embeddings=True).tolist()
     res = col.query(query_embeddings=vec, n_results=1, where={"section_id": {"$in": children}})
     return res["metadatas"][0][0]["section_id"] if res["metadatas"][0] else children[0]
 
 
-def merchant_sections(family, query):
+def merchant_sections(family, query, store=DEFAULT_STORE):
     """Section ids a merchant needs for this family: what to send, and the grounds to push back."""
-    _, visa, mc = _structure()
+    _, visa, mc = _structure(store)
     if family in visa:
         ids = [visa[family]["response"], visa[family]["invalid"]]
     else:
-        ids = [mc[family]["second_presentment"], _best_child(query, mc[family]["children"])]
+        ids = [mc[family]["second_presentment"], _best_child(query, mc[family]["children"], store)]
     return [i for i in ids if i]
 
 
-def _twostep(query, network, k, expand):
+@lru_cache(maxsize=None)
+def _visa_codes(store=DEFAULT_STORE):
+    """Visa dispute condition number (e.g. '13.1') -> family (e.g. '11.11.2'), read from section headings."""
+    codes = {}
+    for c in _structure(store)[0].values():
+        m = re.match(r"(11\.\d+\.\d+)\.\d+ Dispute Condition ([\d.]+):", c["section_path"])
+        if m:
+            codes.setdefault(m.group(2), m.group(1))
+    return codes
+
+
+def stated_families(text, store=DEFAULT_STORE):
+    """Families for reason codes the notice names outright: Visa conditions (10.1-13.9) or Mastercard 48xx."""
+    _, _, mc = _structure(store)
+    visa_codes = _visa_codes(store)
+    fams = {visa_codes[c] for c in re.findall(r"(?<![\d.])(1[0-3]\.\d)(?!\d)", text) if c in visa_codes}
+    for code in re.findall(r"(?<!\d)(48\d\d)(?!\d)", text):
+        fams |= {f for f in mc if code in f}
+    return fams
+
+
+def _family_order(query, dense, bm, family_rank, stated_code, store):
+    """Reason-code families in the order two-step should expand them.
+
+    rrf (v3 default): order of first appearance in the fused section ranking (top 20).
+    rrf10 (v4 candidate): each family scores sum over the two lists of 1/(10 + its best rank), so a #1 in one
+    list counts far more than mid ranks in both.
+    stated_code (v4 candidate): families of a reason code named in the notice go first.
+    """
+    if family_rank == "rrf10":
+        score = {}
+        for lst in (dense, bm):
+            best = {}
+            for rank, h in enumerate(lst, 1):
+                f = family_of(h, store)
+                if f and f not in best:
+                    best[f] = rank
+            for f, rank in best.items():
+                score[f] = score.get(f, 0) + 1 / (10 + rank)
+        families = sorted(score, key=lambda f: -score[f])
+    else:
+        families = []
+        for h in _fuse(dense, bm)[:20]:
+            f = family_of(h, store)
+            if f and f not in families:
+                families.append(f)
+    if stated_code:
+        named = stated_families(query, store)
+        if named:
+            families = ([f for f in families if f in named] + sorted(named - set(families))
+                        + [f for f in families if f not in named])
+    return families
+
+
+def _twostep(query, network, k, expand, store=DEFAULT_STORE, family_rank="rrf", stated_code=False):
     """Step 1: hybrid search identifies the likely reason-code families.
     Step 2: put each family's merchant sections first (looked up from structure), then search results."""
-    first = _structure()[0]
-    base = _fuse(_dense(query, network, FUSION_DEPTH), _bm25(query, network, FUSION_DEPTH))[:20]
-    families = []
-    for h in base:
-        f = family_of(h)
-        if f and f not in families:
-            families.append(f)
+    first = _structure(store)[0]
+    dense, bm = _dense(query, network, FUSION_DEPTH, store), _bm25(query, network, FUSION_DEPTH, store=store)
+    base = _fuse(dense, bm)[:20]
+    families = _family_order(query, dense, bm, family_rank, stated_code, store)
     out, seen = [], set()
     for fam in families[:expand]:
-        for sid in merchant_sections(fam, query):
+        for sid in merchant_sections(fam, query, store):
             if sid not in seen:
                 seen.add(sid)
                 c = first[sid]
@@ -233,13 +290,16 @@ def _twostep(query, network, k, expand):
     return out[:k]
 
 
-def search(query, k=5, network=None, retriever="twostep", expand=2):
+def search(query, k=5, network=None, retriever="twostep", expand=2, store=DEFAULT_STORE, family_rank="rrf",
+           stated_code=False):
     """Return the k most relevant *distinct* rule sections for a query.
 
     retriever="twostep" (default, v3) uses hybrid search to find the likely reason codes, then puts the
-    merchant-response sections of the top `expand` of them first (chosen on eval: strict hit@5 0.92);
+    merchant-response sections of the top `expand` of them first;
     retriever="hybrid" fuses keyword (BM25) and embedding search by reciprocal rank;
     retriever="dense" is embedding search only.
+    v4 candidate options (defaults = v3): store="v3" (sentence-aware chunks), family_rank="rrf10",
+    stated_code=True. They are adopted only if the pre-committed holdout decision rule says so.
     Long sections are stored as several parts; only the best part of each section is kept, so k
     results always means k different sections. Each result carries its reason-code `family`.
     """
@@ -247,13 +307,15 @@ def search(query, k=5, network=None, retriever="twostep", expand=2):
         raise ValueError(f"network must be one of {NETWORKS} or None, got {network!r}")
     if retriever not in RETRIEVERS:
         raise ValueError(f"retriever must be one of {RETRIEVERS}, got {retriever!r}")
+    if store not in STORES or family_rank not in FAMILY_RANKS:
+        raise ValueError(f"store must be one of {tuple(STORES)}, family_rank one of {FAMILY_RANKS}")
     if retriever == "dense":
-        hits = _dense(query, network, k)
+        hits = _dense(query, network, k, store)
     elif retriever == "hybrid":
-        hits = _fuse(_dense(query, network, FUSION_DEPTH), _bm25(query, network, FUSION_DEPTH))[:k]
+        hits = _fuse(_dense(query, network, FUSION_DEPTH, store), _bm25(query, network, FUSION_DEPTH, store=store))[:k]
     else:
-        hits = _twostep(query, network, k, expand)
-    return [{"rank": i, "source": "search", **h, "family": family_of(h)} for i, h in enumerate(hits, 1)]
+        hits = _twostep(query, network, k, expand, store, family_rank, stated_code)
+    return [{"rank": i, "source": "search", **h, "family": family_of(h, store)} for i, h in enumerate(hits, 1)]
 
 
 def main():
@@ -263,13 +325,17 @@ def main():
     ap.add_argument("--network", choices=NETWORKS)
     ap.add_argument("--retriever", choices=RETRIEVERS, default="twostep")
     ap.add_argument("--expand", type=int, default=2, help="twostep only: reason-code families to expand")
+    ap.add_argument("--store", choices=tuple(STORES), default=DEFAULT_STORE)
+    ap.add_argument("--family-rank", choices=FAMILY_RANKS, default="rrf")
+    ap.add_argument("--stated-code", action="store_true")
     args = ap.parse_args()
 
     t0 = time.time()
-    _load()
-    _structure()
+    _load(args.store)
+    _structure(args.store)
     t1 = time.time()
-    results = search(args.query, args.k, args.network, args.retriever, args.expand)
+    results = search(args.query, args.k, args.network, args.retriever, args.expand, args.store, args.family_rank,
+                     args.stated_code)
     t2 = time.time()
     for r in results:
         body = " ".join(r["text"].split("\n", 1)[-1].split())  # drop the path prefix line

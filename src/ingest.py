@@ -24,7 +24,12 @@ CHROMA_PATH = ROOT / "chroma"
 COLLECTION = "rules"
 EMBED_MODEL = "BAAI/bge-small-en-v1.5"
 # v1-section: first version. v2-section: Mastercard headings never matched on list-item lines.
+# v3-sentence: as v2, but long sections are split at sentence ends (candidate for v4; own store).
 CHUNKER_VERSION = "v2-section"
+CHUNKERS = {"v2": "v2-section", "v3": "v3-sentence"}
+# Each chunker version has its own store, so building one never overwrites another.
+STORES = {"v2": (CHUNKS_PATH, CHROMA_PATH),
+          "v3": (ROOT / "data" / "processed" / "chunks_v3.jsonl", ROOT / "chroma_v3")}
 
 # The embedding model reads at most 512 tokens. Dense rule text (tables, codes) runs up to
 # ~1.65 tokens per word, so cap each whole chunk (path prefix + body) at 280 words.
@@ -253,7 +258,39 @@ def split_lines(lines, max_words):
     return parts
 
 
-def build_chunks():
+SENTENCE_END = re.compile(r"[.;:?!)][\"”’)]?$")
+
+
+def split_sentences(lines, max_words):
+    """Like split_lines, but when a part is full, cut at the last line that ends a sentence, provided that
+    keeps at least 40% of the word budget in the part (otherwise cut where split_lines would).
+    Avoids parts that start mid-sentence (v2: 925 of 1,529 continuation chunks did)."""
+    parts, cur, n = [], [], 0
+    for line in lines:
+        w = len(line.split())
+        if cur and n + w > max_words:
+            ends = [i for i, l in enumerate(cur) if SENTENCE_END.search(l.rstrip())]
+            cut = ends[-1] if ends else None
+            if cut is not None and sum(len(x.split()) for x in cur[:cut + 1]) >= 0.4 * max_words:
+                parts.append(cur[:cut + 1])
+                cur = cur[cut + 1:]
+                n = sum(len(x.split()) for x in cur)
+            else:
+                parts.append(cur)
+                cur, n = [], 0
+            if cur and n + w > max_words:  # carried-over text plus this line would still overflow
+                parts.append(cur)
+                cur, n = [], 0
+        cur.append(line)
+        n += w
+    if cur:
+        parts.append(cur)
+    return parts
+
+
+def build_chunks(chunker="v2"):
+    splitter = split_sentences if chunker == "v3" else split_lines
+    version = CHUNKERS[chunker]
     chunks = []
     for doc, cfg in DOCS.items():
         reader = PdfReader(str(RAW / cfg["file"]))
@@ -261,7 +298,7 @@ def build_chunks():
         for s in sections:
             prefix = f"[{cfg['title']} | {s['section_path']}]"
             # The cap covers the whole chunk, prefix included (long Mastercard paths are 50+ words).
-            parts = split_lines(s.pop("lines"), max(MAX_WORDS - len(prefix.split()), 100))
+            parts = splitter(s.pop("lines"), max(MAX_WORDS - len(prefix.split()), 100))
             for p_i, part in enumerate(parts, 1):
                 body = "\n".join(part)
                 chunks.append({
@@ -271,7 +308,7 @@ def build_chunks():
                     "part": p_i, "parts": len(parts),
                     # Prefix the section path so a part still makes sense on its own.
                     "text": f"{prefix}\n{body}",
-                    "chunker_version": CHUNKER_VERSION,
+                    "chunker_version": version,
                 })
     return [c for c in chunks if len(c["text"].split()) > 15]  # drop near-empty fragments
 
@@ -318,7 +355,7 @@ def count_over_limit(model, texts):
             if len(model.tokenizer(t, add_special_tokens=True)["input_ids"]) > limit]
 
 
-def embed_and_store(chunks):
+def embed_and_store(chunks, chroma_path=CHROMA_PATH):
     os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
     import chromadb
     from chromadb.config import Settings
@@ -333,7 +370,7 @@ def embed_and_store(chunks):
                            normalize_embeddings=True, show_progress_bar=True)
     print(f"  embedded {len(chunks)} chunks in {time.time() - t0:.0f}s")
 
-    client = chromadb.PersistentClient(path=str(CHROMA_PATH), settings=Settings(anonymized_telemetry=False))
+    client = chromadb.PersistentClient(path=str(chroma_path), settings=Settings(anonymized_telemetry=False))
     try:
         client.delete_collection(COLLECTION)  # rebuild from scratch each run
     except Exception:
@@ -350,29 +387,32 @@ def embed_and_store(chunks):
             documents=[c["text"] for c in batch],
             metadatas=[{k: c[k] if c[k] is not None else "" for k in keys} for c in batch],
         )
-    print(f"  stored {col.count()} chunks in {CHROMA_PATH.name}/ collection '{COLLECTION}'")
+    print(f"  stored {col.count()} chunks in {Path(chroma_path).name}/ collection '{COLLECTION}'")
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--no-embed", action="store_true", help="only write chunks.jsonl")
+    ap.add_argument("--no-embed", action="store_true", help="only write the chunks file")
+    ap.add_argument("--chunker", choices=list(CHUNKERS), default="v2",
+                    help="v2 (default, current) or v3 (sentence-aware candidate); each writes to its own store")
     args = ap.parse_args()
+    chunks_path, chroma_path = STORES[args.chunker]
 
     t0 = time.time()
-    print("Chunking...")
-    chunks = build_chunks()
+    print(f"Chunking ({CHUNKERS[args.chunker]})...")
+    chunks = build_chunks(args.chunker)
     for c in chunks:
         c["citation"] = format_citation(c)
-    CHUNKS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with CHUNKS_PATH.open("w", encoding="utf-8") as f:
+    chunks_path.parent.mkdir(parents=True, exist_ok=True)
+    with chunks_path.open("w", encoding="utf-8") as f:
         for c in chunks:
             f.write(json.dumps(c, ensure_ascii=False) + "\n")
     summarize(chunks)
-    print(f"  wrote {CHUNKS_PATH.relative_to(ROOT)} in {time.time() - t0:.0f}s")
+    print(f"  wrote {chunks_path.relative_to(ROOT)} in {time.time() - t0:.0f}s")
 
     if not args.no_embed:
         print("Embedding...")
-        embed_and_store(chunks)
+        embed_and_store(chunks, chroma_path)
 
 
 if __name__ == "__main__":

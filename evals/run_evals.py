@@ -29,7 +29,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "evals"))
 
 from check_test_cases import families, in_any_family, is_scored, strict_targets  # noqa: E402  (same rules as the validator)
-from ingest import EMBED_MODEL  # noqa: E402
+from ingest import EMBED_MODEL, STORES  # noqa: E402
 from retrieve import search  # noqa: E402
 
 CASES = ROOT / "evals" / "test_cases.jsonl"
@@ -80,8 +80,11 @@ def network_for(config, case):
 
 # --------------------------------------------------------------- retrieval
 
-def run_retrieval(retriever, expand=2):
-    label = f"twostep-{expand}" if retriever == "twostep" else retriever
+def run_retrieval(retriever, expand=2, store="v2", family_rank="rrf", stated_code=False, aggregate_only=False):
+    """aggregate_only: save totals and slices only, never per-case rows (used for every holdout run)."""
+    label = (f"twostep-{expand}" if retriever == "twostep" else retriever) \
+        + ("+rrf10" if family_rank == "rrf10" else "") + ("+code" if stated_code else "")
+    opts = {"store": store, "family_rank": family_rank, "stated_code": stated_code}
     cases = [json.loads(l) for l in CASES.open(encoding="utf-8") if l.strip()]
     in_scope = [c for c in cases if is_scored(c) and c["review"] in ("approved", "corrected")]
     unscored = [c["id"] for c in cases if c["in_scope"] and not is_scored(c)]
@@ -90,7 +93,7 @@ def run_retrieval(retriever, expand=2):
     abstain = [c for c in cases if not c["in_scope"] and c.get("expected_behaviour", "refuse") == "refuse"]
     answer_stage_only = collections.Counter(c["expected_behaviour"] for c in cases
                                             if c.get("expected_behaviour") in ("clarify", "partial_refuse", "safety_refuse"))
-    chunker_version = json.loads(CHUNKS.open(encoding="utf-8").readline())["chunker_version"]
+    chunker_version = json.loads(STORES[store][0].open(encoding="utf-8").readline())["chunker_version"]
     t0 = time.time()
 
     per_case, metrics = [], {}
@@ -98,7 +101,7 @@ def run_retrieval(retriever, expand=2):
         fam_ranks, strict_ranks, rows = [], [], []
         for case in in_scope:
             net = network_for(config, case)
-            results = search(case["notice"], k=K, network=net, retriever=retriever, expand=expand)
+            results = search(case["notice"], k=K, network=net, retriever=retriever, expand=expand, **opts)
             targets = strict_targets(case)
             fam = first_rank(results, lambda r: in_any_family(r, case))  # in_family is rulebook-aware
             strict = first_rank(results, lambda r: r["section_id"] in targets)
@@ -107,7 +110,7 @@ def run_retrieval(retriever, expand=2):
             fam_ranks.append(fam)
             strict_ranks.append(strict)
             rows.append({"config": config, "id": case["id"], "network": case["network"], "style": case["style"],
-                         "author": "owner" if case["id"].startswith("K") else "claude",
+                         "author": "owner" if case["id"][0] in "KN" else "claude",
                          "network_named": "named" if detect_network(case["notice"]) else "not named",
                          "filter": net, "family_rank": fam, "strict_rank": strict,
                          "reason_code_top1": first_family in families(case),
@@ -120,10 +123,11 @@ def run_retrieval(retriever, expand=2):
 
     # Abstention preview: how confident is search on cases that should get "I don't know"?
     # Always uses dense cosine similarity, which is comparable across runs (fused scores are not).
-    top1_in = [search(c["notice"], k=1, retriever="dense")[0]["score"] for c in in_scope]
-    top1_out = [search(c["notice"], k=1, retriever="dense")[0]["score"] for c in abstain]
-    abstain_preview = {"in_scope_top1": summary_stats(top1_in), "abstain_top1": summary_stats(top1_out),
-                       "abstain_cases": {c["id"]: s for c, s in zip(abstain, top1_out)}}
+    top1_in = [search(c["notice"], k=1, retriever="dense", store=store)[0]["score"] for c in in_scope]
+    top1_out = [search(c["notice"], k=1, retriever="dense", store=store)[0]["score"] for c in abstain]
+    abstain_preview = {"in_scope_top1": summary_stats(top1_in), "abstain_top1": summary_stats(top1_out)}
+    if not aggregate_only:
+        abstain_preview["abstain_cases"] = {c["id"]: s for c, s in zip(abstain, top1_out)}
 
     run = {"eval": "retrieval", "case_file": CASES.name,
            "date": datetime.now().isoformat(timespec="seconds"), "commit": git_commit(),
@@ -131,7 +135,10 @@ def run_retrieval(retriever, expand=2):
            "n_in_scope": len(in_scope), "unscored_in_scope": unscored,
            "n_refuse_checked": len(abstain), "answer_stage_only": dict(answer_stage_only),
            "seconds": round(time.time() - t0, 1),
-           "metrics": metrics, "abstain_preview": abstain_preview, "per_case": per_case}
+           "options": opts, "aggregate_only": aggregate_only,
+           "metrics": metrics, "abstain_preview": abstain_preview}
+    if not aggregate_only:
+        run["per_case"] = per_case
     save(run)
     report(run)
 
@@ -229,11 +236,16 @@ def main():
     ap.add_argument("--retriever", choices=("twostep", "hybrid", "dense"), default="twostep")
     ap.add_argument("--expand", type=int, default=2, help="twostep only: reason-code families to expand")
     ap.add_argument("--holdout", action="store_true",
-                    help="evaluate the held-out set (only after it is complete; never use results for design)")
+                    help="evaluate the held-out set (aggregate-only output; never use results for design)")
+    ap.add_argument("--store", choices=("v2", "v3"), default="v2", help="v3 = sentence-aware chunks (v4 candidate)")
+    ap.add_argument("--family-rank", choices=("rrf", "rrf10"), default="rrf", help="rrf10 = v4 candidate")
+    ap.add_argument("--stated-code", action="store_true", help="v4 candidate: rank families of a named code first")
     args = ap.parse_args()
     if args.holdout:
         use_holdout()
-    run_retrieval(args.retriever, args.expand)
+    # Holdout runs never write per-case rows, so individual holdout cases can't be inspected.
+    run_retrieval(args.retriever, args.expand, args.store, args.family_rank, args.stated_code,
+                  aggregate_only=args.holdout)
 
 
 def use_holdout():

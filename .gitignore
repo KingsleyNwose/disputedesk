@@ -26,3 +26,6 @@ Thumbs.db
 
 # Claude Code local settings (e.g. app preview config)
 .claude/
+
+# Candidate v3 (sentence-aware) vector store, rebuilt by: python src/ingest.py --chunker v3
+chroma_v3/
