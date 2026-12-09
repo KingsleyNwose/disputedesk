@@ -105,31 +105,46 @@ def page_for_quote(quote, docs, pages):
 def search_tab():
     st.subheader("Search the rulebooks")
     st.caption("Paste a dispute notice. Runs locally: no API key, no data leaves this computer.")
-    notice = st.text_area("Dispute notice", height=140, placeholder="e.g. Visa dispute 13.1 — cardholder says the order never arrived…")
-    c1, c2, c3 = st.columns([2, 2, 1])
-    net_choice = c1.selectbox("Network", ["Auto-detect from text", "Visa", "Mastercard", "Both"])
+    notice = st.text_area("Dispute notice", height=140, key="notice", placeholder="e.g. Visa dispute 13.1 — cardholder says the order never arrived…")
+    # The processor's dispute notification states the card scheme, so ask for it rather than guess.
+    # Holdout: strict hit@5 0.61 with the network supplied vs 0.42 when it has to be detected from the text.
+    net_choice = st.segmented_control(
+        "Card network", ["Visa", "Mastercard", "Not sure"], default="Not sure", key="card_network",
+        help="Shown on the processor's dispute notification, e.g. 'Visa' or 'Mastercard'. "
+             "Choose 'Not sure' only if it isn't stated; results are less reliable then.")
+    c2, c3 = st.columns([4, 1])
     retriever = c2.selectbox("Retriever", ["twostep", "hybrid", "dense"],
                              help="twostep (v3, default): search finds the reason code, then its merchant-response rules "
                                   "are looked up from the rulebook structure. hybrid (v2): keyword + embedding search. "
                                   "dense (v1): embedding search only.")
     k = c3.number_input("Results", 3, 15, 5)
-    if not st.button("Search", type="primary") or not notice.strip():
+    if not st.button("Search", type="primary", key="search") or not notice.strip():
         return
     retrieve, detect_network = search_backend()
-    network = {"Visa": "visa", "Mastercard": "mastercard", "Both": None}.get(net_choice)
-    if net_choice == "Auto-detect from text":
+    if net_choice in ("Visa", "Mastercard"):
+        network = net_choice.lower()
+    else:  # "Not sure", or the control was cleared: fall back to detecting the network from the text
         network = detect_network(notice)
-        st.write(f"Detected network: **{network or 'none — searching both rulebooks'}**")
+        if network:
+            st.info(f"Network detected from the notice text: **{network.title()}**. "
+                    "Pick it above if the processor notification confirms it.", title="Network not chosen")
+        else:
+            st.warning("The notice doesn't name the network, so both rulebooks are searched. Results are less "
+                       "reliable; check the processor notification for the scheme and pick it above.",
+                       title="Network not stated: searching both")
     t0 = time.time()
     results = retrieve.search(notice, k=int(k), network=network, retriever=retriever)
     st.caption(f"{len(results)} sections in {time.time() - t0:.2f}s · retriever `{retriever}`")
 
     rows = [{"Rank": r["rank"],
-             "Score": "rule (looked up)" if r["score"] is None else round(r["score"], 4),
+             "Score": None if r["score"] is None else round(r["score"], 4),  # blank = looked up (see Source)
              "Source": r["source"], "Network": r["doc"].title(),
              "Section / citation": r["citation"],
              "Reason-code family": (r["family"] or "—").split(" > ")[-1]} for r in results]
-    st.dataframe(rows, hide_index=True, width="stretch")
+    st.dataframe(rows, hide_index=True, width="stretch",
+                 alt=f"{len(rows)} rule sections ranked for this notice; top result: {rows[0]['Section / citation'] if rows else 'none'}",
+                 column_config={"Score": st.column_config.NumberColumn(
+                     "Score", format="%.4f", help="Blank for rules looked up from the rulebook structure (see Source)")})
     for r in results:
         with st.expander(f"{r['rank']}. {r['citation']}"):
             st.caption(r["section_path"])
@@ -216,7 +231,8 @@ def review_tab():
             else:
                 st.error(f"{label} — quote NOT found on cited page(s) {pages}")
             with st.expander(f"“{quote[:90]}{'…' if len(quote) > 90 else ''}”", expanded=len(quotes) <= 2):
-                st.image(png, width="stretch")
+                st.image(png, width="stretch",
+                         alt=f"{doc.title()} rulebook page {page} with the quoted text highlighted: {quote[:120]}")
 
         idx = section_index()
         targets = [s for s in strict_targets(case)]
@@ -230,7 +246,8 @@ def review_tab():
             with st.expander(citation):
                 png, hit = render_page(doc, page, (opening,))
                 st.caption(f"{doc.title()} p.{page} — opening line " + ("highlighted" if hit else "(not highlighted)"))
-                st.image(png, width="stretch")
+                st.image(png, width="stretch",
+                         alt=f"{doc.title()} rulebook page {page}, start of expected section {citation}")
 
 
 # --------------------------------------------------------------------------------------- main

@@ -14,7 +14,7 @@ The main deliverable is the **eval report**: measured retrieval quality, answer 
 
 ## Status
 
-Steps 1–5 done, plus two retrieval versions, all offline: v2 hybrid search and v3 two-step lookup. On the 25-case dev set v3 reaches strict hit@5 **0.92**; on the 92-case held-out set (run once on frozen code) it reaches **0.42** (0.61 when the network is known). The gains hold in direction but dev overstated their size. Next: a v4 measured against the frozen holdout, and answer generation once an API key is added.
+Steps 1–5 done, plus two retrieval versions, all offline: v2 hybrid search and v3 two-step lookup. On the 25-case dev set v3 reaches strict hit@5 **0.92**; on the 92-case held-out set (run once on frozen code) it reaches **0.61 with the card network supplied**, which is how the app now works (it asks for the network, since processor notifications state it), and 0.42 when the network has to be guessed from the text. The gains hold in direction but dev overstated their size. Next: ~25 new plain-language dev cases, then a v4 designed on dev and measured once on the holdout; answer generation once an API key is added.
 
 ## Roadmap
 
@@ -51,7 +51,7 @@ copy .env.example .env   # paste your Anthropic API key here (only needed for an
 
 Opens in your browser at http://localhost:8501. Runs entirely on your computer (no API key; Streamlit usage statistics turned off in `.streamlit/config.toml`). The first search takes about a minute while the embedding model loads; after that searches take well under a second.
 
-- **Search:** paste a dispute notice and see the retrieved rule sections with score, source (looked up from the rulebook structure, or found by search), network, citation with pages, and reason-code family. Network is auto-detected from the text or chosen by hand; retriever is two-step (default), hybrid or embedding-only.
+- **Search:** paste a dispute notice, choose the **Card network** (Visa / Mastercard / Not sure; it's on the processor's notification), and see the retrieved rule sections with score, source (looked up from the rulebook structure, or found by search), network, citation with pages, and reason-code family. "Not sure" auto-detects the network from the text, and warns and searches both rulebooks if the text doesn't say. Retriever is two-step (default), hybrid or embedding-only.
 - **Review:** browse every dev and holdout case with filters (behaviour, network, author). Each quoted citation's PDF page is rendered with the quote **highlighted**, and each expected section's first page is shown, so a label can be checked against the source without opening the PDF.
 
 ## Citation check (runs before every commit)
@@ -152,20 +152,33 @@ python evals/run_evals.py --holdout                               # only once th
 
 Run on 9 December 2026 from git tag **`holdout-baseline-frozen`** (retrieval code unchanged since dev run E, all 92 cases approved). Version A was rebuilt from the v1 commit `b89f08b` in a separate worktree. The only code change after tagging was a scorer crash fix (sorting a cross-network case in the report breakdown), with no effect on scoring or retrieval. 62 retrieval-scored cases; 18 refuse cases; the 10 clarify / partial-refuse / safety-refuse cases are kept for answer-stage evals.
 
-| Version | Network | Family hit@5 | Strict hit@1 | Strict hit@5 | Strict MRR | Reason code @1 |
-|---|---|---|---|---|---|---|
-| A · v1 · dense | detected | 0.37 | 0.02 | 0.16 | 0.08 | 0.16 |
-| B · v2 · dense | detected | 0.37 | 0.03 | 0.19 | 0.11 | 0.16 |
-| C · v2 · hybrid | detected | 0.47 | 0.13 | 0.29 | 0.19 | 0.32 |
-| D · v2 · twostep-1 | detected | 0.40 | 0.32 | 0.35 | 0.35 | 0.32 |
-| **E · v2 · twostep-2** | detected | **0.42** | **0.32** | **0.42** | **0.36** | **0.32** |
-| E · v2 · twostep-2 | oracle (labelled network) | 0.61 | 0.43 | 0.61 | 0.50 | 0.43 |
+**Which row is the product number.** Real dispute notifications from processors state the card scheme ("Card scheme: VISA", "Mastercard chargeback…"), so the app asks for it: a **Card network** field (Visa / Mastercard / Not sure) on the Search tab, with auto-detect only for "Not sure". The realistic product number is therefore the **network supplied** row (the eval's `oracle` config). It assumes the user picks the network correctly from the notification; the **detected from text** rows show what happens when they choose "Not sure" on a notice that doesn't say.
 
-**Dev vs holdout (version E, detected network):** strict hit@5 **0.92 → 0.42**; reason code @1 **0.72 → 0.32**.
+*Network supplied by the user (product setting):*
+
+| Version | Family hit@5 | Strict hit@1 | Strict hit@5 | Strict MRR | Reason code @1 |
+|---|---|---|---|---|---|
+| A · v1 · dense | 0.53 | 0.08 | 0.27 | 0.16 | 0.37 |
+| B · v2 · dense | 0.55 | 0.10 | 0.31 | 0.18 | 0.37 |
+| C · v2 · hybrid | 0.63 | 0.14 | 0.42 | 0.24 | 0.43 |
+| D · v2 · twostep-1 | 0.60 | 0.43 | 0.48 | 0.46 | 0.43 |
+| **E · v2 · twostep-2** | **0.61** | **0.43** | **0.61** | **0.50** | **0.43** |
+
+*Network detected from the notice text (fallback when the user picks "Not sure"):*
+
+| Version | Family hit@5 | Strict hit@1 | Strict hit@5 | Strict MRR | Reason code @1 |
+|---|---|---|---|---|---|
+| A · v1 · dense | 0.37 | 0.02 | 0.16 | 0.08 | 0.16 |
+| B · v2 · dense | 0.37 | 0.03 | 0.19 | 0.11 | 0.16 |
+| C · v2 · hybrid | 0.47 | 0.13 | 0.29 | 0.19 | 0.32 |
+| D · v2 · twostep-1 | 0.40 | 0.32 | 0.35 | 0.35 | 0.32 |
+| E · v2 · twostep-2 | 0.42 | 0.32 | 0.42 | 0.36 | 0.32 |
+
+**Dev vs holdout (version E):** strict hit@5 **0.92 → 0.61** with the network supplied (0.42 detected); reason code @1 **0.72 → 0.43** (0.32 detected).
 
 What the holdout says:
-1. **Every improvement holds in direction, not in size.** Strict hit@5 still rises A → E (0.16 → 0.42), so hybrid search and the two-step lookup help on unseen cases too, but the dev numbers overstated the level by about 50 points.
-2. **The free network filter doesn't generalise.** On dev, detecting the network from the text matched a perfect detector. On the holdout, 51 of 62 scored notices don't name the network, and knowing it (oracle) would lift E from 0.42 to 0.61.
+1. **Every improvement holds in direction, not in size.** Strict hit@5 still rises A → E under both settings (0.27 → 0.61 supplied; 0.16 → 0.42 detected), so hybrid search and the two-step lookup help on unseen cases too, but the dev numbers overstated the level by about 30 points even with the network supplied.
+2. **The free network filter doesn't generalise, so the app asks instead.** On dev, detecting the network from the text matched a perfect detector. On the holdout, 51 of 62 scored notices don't name the network. That is why the network is a user field rather than a guess (a product change, not a retriever change).
 3. **Plain-language, network-unnamed notices are the hard case.** Claude-written holdout cases score 0.82 (close to dev); owner-written ones 0.33 (0.57 with the network known). The two slices overlap almost exactly, since the owner's cases are the ones that don't name the network, so this set can't separate "written by someone else" from "doesn't say the network".
 4. **Reason-code identification is the bottleneck** (0.32), as dev suggested, and much worse on unseen wording.
 5. **Abstention:** refuse cases' top-1 similarity (median 0.74) is indistinguishable from in-scope cases (0.73); "I don't know" needs explicit rules, not a score threshold.
