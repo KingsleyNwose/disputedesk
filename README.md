@@ -14,7 +14,7 @@ The main deliverable is the **eval report**: measured retrieval quality, answer 
 
 ## Status
 
-Steps 1–5 done, plus two retrieval versions, all offline: v2 hybrid search (right reason code in the top 5: 0.80 → 0.92) and v3 two-step lookup (exact merchant rule in the top 5: 0.52 → **0.92**). Next: answer generation, once an API key is added.
+Steps 1–5 done, plus two retrieval versions, all offline: v2 hybrid search and v3 two-step lookup. On the 25-case dev set v3 reaches strict hit@5 **0.92**; on the 92-case held-out set (run once on frozen code) it reaches **0.42** (0.61 when the network is known). The gains hold in direction but dev overstated their size. Next: a v4 measured against the frozen holdout, and answer generation once an API key is added.
 
 ## Roadmap
 
@@ -147,6 +147,28 @@ v2 and v3 were designed by studying misses on the 25 dev cases, so dev scores ma
 python evals/check_test_cases.py evals/test_cases_holdout.jsonl   # validate + review sheet; no search
 python evals/run_evals.py --holdout                               # only once the set is complete
 ```
+
+### Holdout results: versions A–E (run once, on frozen code)
+
+Run on 9 December 2026 from git tag **`holdout-baseline-frozen`** (retrieval code unchanged since dev run E, all 92 cases approved). Version A was rebuilt from the v1 commit `b89f08b` in a separate worktree. The only code change after tagging was a scorer crash fix (sorting a cross-network case in the report breakdown), with no effect on scoring or retrieval. 62 retrieval-scored cases; 18 refuse cases; the 10 clarify / partial-refuse / safety-refuse cases are kept for answer-stage evals.
+
+| Version | Network | Family hit@5 | Strict hit@1 | Strict hit@5 | Strict MRR | Reason code @1 |
+|---|---|---|---|---|---|---|
+| A · v1 · dense | detected | 0.37 | 0.02 | 0.16 | 0.08 | 0.16 |
+| B · v2 · dense | detected | 0.37 | 0.03 | 0.19 | 0.11 | 0.16 |
+| C · v2 · hybrid | detected | 0.47 | 0.13 | 0.29 | 0.19 | 0.32 |
+| D · v2 · twostep-1 | detected | 0.40 | 0.32 | 0.35 | 0.35 | 0.32 |
+| **E · v2 · twostep-2** | detected | **0.42** | **0.32** | **0.42** | **0.36** | **0.32** |
+| E · v2 · twostep-2 | oracle (labelled network) | 0.61 | 0.43 | 0.61 | 0.50 | 0.43 |
+
+**Dev vs holdout (version E, detected network):** strict hit@5 **0.92 → 0.42**; reason code @1 **0.72 → 0.32**.
+
+What the holdout says:
+1. **Every improvement holds in direction, not in size.** Strict hit@5 still rises A → E (0.16 → 0.42), so hybrid search and the two-step lookup help on unseen cases too, but the dev numbers overstated the level by about 50 points.
+2. **The free network filter doesn't generalise.** On dev, detecting the network from the text matched a perfect detector. On the holdout, 51 of 62 scored notices don't name the network, and knowing it (oracle) would lift E from 0.42 to 0.61.
+3. **Plain-language, network-unnamed notices are the hard case.** Claude-written holdout cases score 0.82 (close to dev); owner-written ones 0.33 (0.57 with the network known). The two slices overlap almost exactly, since the owner's cases are the ones that don't name the network, so this set can't separate "written by someone else" from "doesn't say the network".
+4. **Reason-code identification is the bottleneck** (0.32), as dev suggested, and much worse on unseen wording.
+5. **Abstention:** refuse cases' top-1 similarity (median 0.74) is indistinguishable from in-scope cases (0.73); "I don't know" needs explicit rules, not a score threshold.
 
 ## Retrieval eval (step 5)
 
