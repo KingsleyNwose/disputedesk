@@ -139,7 +139,7 @@ def run_retrieval(retriever, expand=2):
 def breakdown(rows):
     out = {}
     for key in ("network", "style", "author", "network_named"):
-        for val in sorted({r[key] for r in rows}):
+        for val in sorted({r[key] for r in rows}, key=str):  # network can be None (cross-network cases)
             sub = [r for r in rows if r[key] == val]
             out[f"{key}={val}"] = {"n": len(sub),
                                    "family_hit@5": round(hit_at([r["family_rank"] for r in sub], 5), 3),
