@@ -14,6 +14,7 @@ No API calls, and no search: validating a held-out file never runs the system it
 
 import collections
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -37,8 +38,17 @@ def word_overlap(a, b):
     return len(wa & wb) / len(wa | wb) if wa | wb else 0.0
 
 
+def family_doc(family):
+    """Which rulebook a family belongs to: Visa families are section numbers, Mastercard ones are paths."""
+    return "visa" if re.fullmatch(r"\d+(\.\d+)+", family) else "mastercard"
+
+
 def in_family(chunk, family):
-    """Visa families are section-number prefixes (e.g. '11.11.2'); Mastercard families are path prefixes."""
+    """Visa families are section-number prefixes (e.g. '11.11.2'); Mastercard families are path prefixes.
+    A chunk from the other rulebook never matches, so a case may list families from both networks
+    (e.g. a notice that doesn't say which network the card is on)."""
+    if chunk["doc"] != family_doc(family):
+        return False
     if chunk["doc"] == "visa":
         return chunk["section_num"] == family or chunk["section_num"].startswith(family + ".")
     return chunk["section_path"].startswith(family)
@@ -93,7 +103,7 @@ def main():
             if not case.get("expected_sections"):
                 errors.append(f"{cid}: in-scope case has no expected_sections")
             for fam in families(case):
-                if not any(in_family(c, fam) for c in chunks if c["doc"] == case["network"]):
+                if not any(in_family(c, fam) for c in chunks):
                     errors.append(f"{cid}: expected_family not found in chunks: {fam}")
             for sid in case.get("expected_sections", []):
                 if sid not in by_section:
@@ -107,7 +117,7 @@ def main():
             errors.append(f"{cid}: in-scope case has no expected_family (set retrieval_scored=false if intended)")
         else:  # unscored cases may still record an underlying dispute for the answer-stage evals
             for fam in families(case):
-                if not any(in_family(c, fam) for c in chunks if c["doc"] == case["network"]):
+                if not any(in_family(c, fam) for c in chunks):
                     errors.append(f"{cid}: underlying family not found in chunks: {fam}")
             for sid in case.get("expected_sections", []):
                 if sid not in by_section:
@@ -193,8 +203,14 @@ def write_review(cases, by_section):
         if d and d.get("conditional"):
             out.append("- **Response deadline (conditional):**")
             for o in d["options"]:
-                start = f" from {o['from']}" if o.get("from") else " (start point not stated in the rules)"
-                out += [f"  - **{o['condition']}:** {o['days']} {o['unit']}{start}  ", f"    _{o['citation']}_"]
+                if o.get("from"):
+                    start = f" from {o['from']}"
+                elif o.get("wording"):
+                    start = " (start point as worded in the quoted rule)"
+                else:
+                    start = " (start point not stated in the rules)"
+                when = f" → **{o['date']}**" if o.get("date") else ""
+                out += [f"  - **{o['condition']}:** {o['days']} {o['unit']}{start}{when}  ", f"    _{o['citation']}_"]
                 if o.get("open_citation"):
                     out.append(f"    ⚠️ {o['open_citation']}")
             out.append(f"  - *Pass rule:* {d['pass_rule']}")

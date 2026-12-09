@@ -100,7 +100,7 @@ def run_retrieval(retriever, expand=2):
             net = network_for(config, case)
             results = search(case["notice"], k=K, network=net, retriever=retriever, expand=expand)
             targets = strict_targets(case)
-            fam = first_rank(results, lambda r: r["doc"] == case["network"] and in_any_family(r, case))
+            fam = first_rank(results, lambda r: in_any_family(r, case))  # in_family is rulebook-aware
             strict = first_rank(results, lambda r: r["section_id"] in targets)
             # Reason code @1: is the first reason-code family in the results an acceptable one?
             first_family = next((r["family"] for r in results if r["family"]), None)
