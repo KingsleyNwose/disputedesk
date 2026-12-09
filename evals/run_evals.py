@@ -80,7 +80,7 @@ def network_for(config, case):
 
 # --------------------------------------------------------------- retrieval
 
-def run_retrieval(retriever, expand=2, store="v2", family_rank="rrf", stated_code=False, aggregate_only=False):
+def run_retrieval(retriever, expand=2, store="v3", family_rank="rrf10", stated_code=True, aggregate_only=False):
     """aggregate_only: save totals and slices only, never per-case rows (used for every holdout run)."""
     label = (f"twostep-{expand}" if retriever == "twostep" else retriever) \
         + ("+rrf10" if family_rank == "rrf10" else "") + ("+code" if stated_code else "")
@@ -237,9 +237,11 @@ def main():
     ap.add_argument("--expand", type=int, default=2, help="twostep only: reason-code families to expand")
     ap.add_argument("--holdout", action="store_true",
                     help="evaluate the held-out set (aggregate-only output; never use results for design)")
-    ap.add_argument("--store", choices=("v2", "v3"), default="v2", help="v3 = sentence-aware chunks (v4 candidate)")
-    ap.add_argument("--family-rank", choices=("rrf", "rrf10"), default="rrf", help="rrf10 = v4 candidate")
-    ap.add_argument("--stated-code", action="store_true", help="v4 candidate: rank families of a named code first")
+    # Defaults are v4. For v3: --store v2 --family-rank rrf --no-stated-code
+    ap.add_argument("--store", choices=("v2", "v3"), default="v3", help="v3 = sentence-aware chunks (v4 default)")
+    ap.add_argument("--family-rank", choices=("rrf", "rrf10"), default="rrf10", help="rrf10 = v4 default")
+    ap.add_argument("--stated-code", action=argparse.BooleanOptionalAction, default=True,
+                    help="rank families of a code named in the notice first (v4 default)")
     args = ap.parse_args()
     if args.holdout:
         use_holdout()

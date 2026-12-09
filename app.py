@@ -26,7 +26,7 @@ from check_citations import PDFS, QUOTE, cited_pages, docs_for, fields, norm, pa
 from check_test_cases import families, strict_targets  # noqa: E402
 
 CASE_FILES = {"Holdout (92)": ROOT / "evals" / "test_cases_holdout.jsonl",
-              "Dev (30)": ROOT / "evals" / "test_cases.jsonl"}
+              "Dev (55)": ROOT / "evals" / "test_cases.jsonl"}
 CHUNKS = ROOT / "data" / "processed" / "chunks.jsonl"
 
 st.set_page_config(page_title="DisputeDesk", page_icon="⚖️", layout="wide")

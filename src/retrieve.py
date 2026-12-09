@@ -36,7 +36,11 @@ from ingest import COLLECTION, EMBED_MODEL, STORES  # noqa: E402  (single source
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 NETWORKS = ("visa", "mastercard")
 FAMILY_RANKS = ("rrf", "rrf10")
-DEFAULT_STORE = "v2"  # chunker v2-section; v3-sentence is a v4 candidate (python src/ingest.py --chunker v3)
+# v4 defaults, adopted 2026-12-09 by the pre-committed holdout decision rule (see README).
+# v3 behaviour = store="v2", family_rank="rrf", stated_code=False.
+DEFAULT_STORE = "v3"  # chunker v3-sentence (build with: python src/ingest.py --chunker v3)
+DEFAULT_FAMILY_RANK = "rrf10"
+DEFAULT_STATED_CODE = True
 
 
 @lru_cache(maxsize=1)
@@ -269,7 +273,8 @@ def _family_order(query, dense, bm, family_rank, stated_code, store):
     return families
 
 
-def _twostep(query, network, k, expand, store=DEFAULT_STORE, family_rank="rrf", stated_code=False):
+def _twostep(query, network, k, expand, store=DEFAULT_STORE, family_rank=DEFAULT_FAMILY_RANK,
+             stated_code=DEFAULT_STATED_CODE):
     """Step 1: hybrid search identifies the likely reason-code families.
     Step 2: put each family's merchant sections first (looked up from structure), then search results."""
     first = _structure(store)[0]
@@ -290,16 +295,17 @@ def _twostep(query, network, k, expand, store=DEFAULT_STORE, family_rank="rrf", 
     return out[:k]
 
 
-def search(query, k=5, network=None, retriever="twostep", expand=2, store=DEFAULT_STORE, family_rank="rrf",
-           stated_code=False):
+def search(query, k=5, network=None, retriever="twostep", expand=2, store=DEFAULT_STORE,
+           family_rank=DEFAULT_FAMILY_RANK, stated_code=DEFAULT_STATED_CODE):
     """Return the k most relevant *distinct* rule sections for a query.
 
-    retriever="twostep" (default, v3) uses hybrid search to find the likely reason codes, then puts the
+    retriever="twostep" (default) uses hybrid search to find the likely reason codes, then puts the
     merchant-response sections of the top `expand` of them first;
     retriever="hybrid" fuses keyword (BM25) and embedding search by reciprocal rank;
     retriever="dense" is embedding search only.
-    v4 candidate options (defaults = v3): store="v3" (sentence-aware chunks), family_rank="rrf10",
-    stated_code=True. They are adopted only if the pre-committed holdout decision rule says so.
+    Defaults are v4: store="v3" (sentence-aware chunks), family_rank="rrf10" (families ranked by
+    1/(10 + best rank)), stated_code=True (a code named in the notice goes first). For v3 behaviour pass
+    store="v2", family_rank="rrf", stated_code=False.
     Long sections are stored as several parts; only the best part of each section is kept, so k
     results always means k different sections. Each result carries its reason-code `family`.
     """
@@ -326,8 +332,8 @@ def main():
     ap.add_argument("--retriever", choices=RETRIEVERS, default="twostep")
     ap.add_argument("--expand", type=int, default=2, help="twostep only: reason-code families to expand")
     ap.add_argument("--store", choices=tuple(STORES), default=DEFAULT_STORE)
-    ap.add_argument("--family-rank", choices=FAMILY_RANKS, default="rrf")
-    ap.add_argument("--stated-code", action="store_true")
+    ap.add_argument("--family-rank", choices=FAMILY_RANKS, default=DEFAULT_FAMILY_RANK)
+    ap.add_argument("--stated-code", action=argparse.BooleanOptionalAction, default=DEFAULT_STATED_CODE)
     args = ap.parse_args()
 
     t0 = time.time()

@@ -14,7 +14,7 @@ The main deliverable is the **eval report**: measured retrieval quality, answer 
 
 ## Status
 
-Steps 1–5 done, plus two retrieval versions, all offline: v2 hybrid search and v3 two-step lookup. On the 25-case dev set v3 reaches strict hit@5 **0.92**; on the 92-case held-out set (run once on frozen code) it reaches **0.61 with the card network supplied**, which is how the app now works (it asks for the network, since processor notifications state it), and 0.42 when the network has to be guessed from the text. The gains hold in direction but dev overstated their size. Next: ~25 new plain-language dev cases, then a v4 designed on dev and measured once on the holdout; answer generation once an API key is added.
+Steps 1–5 done, plus two retrieval versions, all offline: v2 hybrid search and v3 two-step lookup. On the 25-case dev set v3 reaches strict hit@5 **0.92**; on the 92-case held-out set (run once on frozen code) it reaches **0.61 with the card network supplied**, which is how the app now works (it asks for the network, since processor notifications state it), and 0.42 when the network has to be guessed from the text. The gains hold in direction but dev overstated their size. v4 (rank-sharper reason-code ranking, sentence-aware chunks, stated-code rule) was then designed on an expanded 55-case dev set and measured once on the holdout against a rule written down beforehand: **0.66 with the network supplied, 0.45 detected → adopted**, now the default. Next: answer generation once an API key is added.
 
 ## Roadmap
 
@@ -71,9 +71,12 @@ If the rulebook PDFs aren't present, the citation check is skipped with a warnin
 ## Run ingest (step 2)
 
 ```powershell
-python src/ingest.py             # chunk both rulebooks, embed locally, store in chroma/
-python src/ingest.py --no-embed  # chunk only, write data/processed/chunks.jsonl (for checking chunking)
+python src/ingest.py --chunker v3   # v4 default store: sentence-aware chunks -> chunks_v3.jsonl + chroma_v3/ (~9 min)
+python src/ingest.py                # v2-section store -> chunks.jsonl + chroma/ (needed for v3 comparisons and the label checks)
+python src/ingest.py --no-embed     # chunk only, write data/processed/chunks.jsonl (for checking chunking)
 ```
+
+Build both stores once: search, the app and the evals use the `v3` store by default; the label validator and the app's Review tab read section pages from `chunks.jsonl`.
 
 Each chunk is one rule section (Visa: one `ID#` rule; Mastercard: one bookmarked section), split into parts of ≤280 words when long, so it fits the embedding model's 512-token limit. Every chunk carries a citation such as `Visa Rules §11.8.4.1, ID# 0030245 (24 October 2026, p.701)`. Rebuilds from scratch on every run. No API key needed.
 
@@ -85,7 +88,7 @@ python src/retrieve.py "..." --retriever hybrid   # v2: search only
 python src/retrieve.py "..." --retriever dense    # v1: embedding search only
 ```
 
-Returns the top k *distinct* rule sections (parts of the same section are merged), each with a citation and a `source`. The default is **two-step** (v3):
+Returns the top k *distinct* rule sections (parts of the same section are merged), each with a citation and a `source`. The default is **two-step**, with the v4 options on (sentence-aware chunk store `v3`, families ranked by `rrf10`, a code named in the notice ranked first; `--store v2 --family-rank rrf --no-stated-code` gives v3):
 1. **Find the reason code.** Hybrid search: keyword search (BM25, plain Python, built from `chunks.jsonl` in memory) and embedding search each return their top 60 sections, combined by reciprocal rank fusion. The reason-code *families* of the top results, in rank order, are the candidates.
 2. **Look up what the merchant needs.** For the top 2 candidate families, the merchant-response sections are taken straight from the rulebook's structure (`source: structure`): Visa's response or pre-arbitration requirements and invalid-dispute grounds; Mastercard's *Acquirer Second Presentment* and its best-matching specific branch. Remaining slots are filled by search results (`source: search`).
 
@@ -185,7 +188,7 @@ What the holdout says:
 
 ### v4 candidates: designed on the expanded dev set, decision rule fixed before the holdout run
 
-The dev set was expanded to 55 cases (45 retrieval-scored) with 25 plain-language notices written by the project owner (N01–N25), checked against the holdout by a leak guard. Three candidates were built in behind options; **v3 stays the default** until the rule below says otherwise:
+The dev set was expanded to 55 cases (45 retrieval-scored) with 25 plain-language notices written by the project owner (N01–N25), checked against the holdout by a leak guard. Three candidates were built in behind options, with v3 kept as the default until the rule below decided (it adopted v4; see the result below):
 
 - **stated-code:** if the notice names a reason code (Visa 10.1–13.9, Mastercard 48xx), that code's families are ranked first.
 - **rrf-k10:** reason-code families are ranked by Σ 1/(10 + best rank in each list), so a #1 in one search counts far more than middling ranks in both.
@@ -212,10 +215,33 @@ The dev set was expanded to 55 cases (45 retrieval-scored) with 25 plain-languag
 
 Otherwise keep v3 and report v4 as tried and rejected. The holdout run is a single run from tag `holdout-v4-frozen`, aggregate-only (no per-case output), with one row per fix alone, rrf-k10 + sentence, and v4.
 
+### v4 holdout result: adopted (run once, 2026-12-09, from tag `holdout-v4-frozen`)
+
+*Holdout (62 scored cases). Aggregate-only: the result files hold no per-case rows.*
+
+| Configuration | Strict hit@1 | **Strict hit@5** | Strict MRR | Reason code @1 | **Strict hit@5, detected** | Reason code @1, detected |
+|---|---|---|---|---|---|---|
+| v3 baseline (re-run; reproduces the frozen 0.61 / 0.42) | 0.43 | 0.61 | 0.50 | 0.43 | 0.42 | 0.32 |
+| + stated-code | 0.43 | 0.61 | 0.50 | 0.43 | 0.42 | 0.32 |
+| + rrf-k10 | 0.47 | 0.66 | 0.54 | 0.47 | 0.45 | 0.29 |
+| + sentence chunks | 0.43 | 0.65 | 0.51 | 0.43 | 0.42 | 0.24 |
+| rrf-k10 + sentence | 0.52 | 0.66 | 0.57 | 0.52 | 0.45 | 0.26 |
+| **v4 = all three** | **0.52** | **0.66** | **0.57** | **0.52** | **0.45** | 0.26 |
+
+**Decision: ADOPT v4.** Rule 1: 0.66 > 0.61 ✔. Rule 2: 0.45 ≥ 0.37 ✔ (detected went up, not down). v4 is now the default in `search()`, the eval script and the app; v3 remains available with `--store v2 --family-rank rrf --no-stated-code`.
+
+What the run says, honestly:
+- **The gain is real but small:** +0.05 strict hit@5 is 3 more cases out of 62. Reason code @1 rose more (0.43 → 0.52), so the right code is first more often.
+- **Unlike dev, each fix helps a little on its own** on the holdout (rrf-k10 0.66, sentence 0.65); together they don't add up further at hit@5, only at hit@1.
+- **Stated-code had no effect on either set.** Kept because real processor notifications state the code; the test notices mostly don't.
+- **One metric got worse:** with the network detected, reason code @1 fell from 0.32 to 0.26 even though strict hit@5 rose. With the network supplied (how the app works) it rose. Worth watching, not a blocker under the rule.
+- This holdout has now informed one adopt/reject decision, so it's no longer a fully untouched test. The rule was fixed beforehand and no case was inspected, which limits the damage; a fresh holdout would be needed for an unbiased v5 claim.
+
 ## Retrieval eval (step 5)
 
 ```powershell
-python evals/run_evals.py                                # v3 two-step, expand 2 (default), ~20 s, no API key
+python evals/run_evals.py                                # v4 (default): two-step, expand 2, ~20 s, no API key
+python evals/run_evals.py --store v2 --family-rank rrf --no-stated-code   # v3, for comparison
 python evals/run_evals.py --retriever twostep --expand 1
 python evals/run_evals.py --retriever hybrid             # v2, for comparison
 python evals/run_evals.py --retriever dense              # v1, for comparison

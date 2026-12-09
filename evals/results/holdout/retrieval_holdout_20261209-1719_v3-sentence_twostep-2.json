@@ -1,0 +1,264 @@
+{
+  "eval": "retrieval",
+  "case_file": "test_cases_holdout.jsonl",
+  "date": "2026-12-09T17:19:05",
+  "commit": "6f1ce95",
+  "chunker_version": "v3-sentence",
+  "retriever": "twostep-2",
+  "embed_model": "BAAI/bge-small-en-v1.5",
+  "k": 10,
+  "n_in_scope": 62,
+  "unscored_in_scope": [
+    "K46",
+    "K68"
+  ],
+  "n_refuse_checked": 18,
+  "answer_stage_only": {
+    "clarify": 6,
+    "partial_refuse": 1,
+    "safety_refuse": 3
+  },
+  "seconds": 41.8,
+  "options": {
+    "store": "v3",
+    "family_rank": "rrf",
+    "stated_code": false
+  },
+  "aggregate_only": true,
+  "metrics": {
+    "none": {
+      "n": 62,
+      "family": {
+        "hit@1": 0.226,
+        "hit@3": 0.419,
+        "hit@5": 0.419,
+        "hit@10": 0.548,
+        "mrr": 0.305
+      },
+      "strict": {
+        "hit@1": 0.226,
+        "hit@3": 0.419,
+        "hit@5": 0.419,
+        "hit@10": 0.484,
+        "mrr": 0.298
+      },
+      "reason_code@1": 0.226,
+      "breakdown": {
+        "network=None": {
+          "n": 1,
+          "family_hit@5": 1.0,
+          "strict_hit@5": 1.0,
+          "strict_mrr": 1.0
+        },
+        "network=mastercard": {
+          "n": 29,
+          "family_hit@5": 0.448,
+          "strict_hit@5": 0.448,
+          "strict_mrr": 0.301
+        },
+        "network=visa": {
+          "n": 32,
+          "family_hit@5": 0.375,
+          "strict_hit@5": 0.375,
+          "strict_mrr": 0.274
+        },
+        "style=described": {
+          "n": 57,
+          "family_hit@5": 0.368,
+          "strict_hit@5": 0.368,
+          "strict_mrr": 0.26
+        },
+        "style=explicit": {
+          "n": 5,
+          "family_hit@5": 1.0,
+          "strict_hit@5": 1.0,
+          "strict_mrr": 0.733
+        },
+        "author=claude": {
+          "n": 11,
+          "family_hit@5": 0.818,
+          "strict_hit@5": 0.818,
+          "strict_mrr": 0.636
+        },
+        "author=owner": {
+          "n": 51,
+          "family_hit@5": 0.333,
+          "strict_hit@5": 0.333,
+          "strict_mrr": 0.225
+        },
+        "network_named=named": {
+          "n": 11,
+          "family_hit@5": 0.818,
+          "strict_hit@5": 0.818,
+          "strict_mrr": 0.636
+        },
+        "network_named=not named": {
+          "n": 51,
+          "family_hit@5": 0.333,
+          "strict_hit@5": 0.333,
+          "strict_mrr": 0.225
+        }
+      }
+    },
+    "detected": {
+      "n": 62,
+      "family": {
+        "hit@1": 0.242,
+        "hit@3": 0.419,
+        "hit@5": 0.419,
+        "hit@10": 0.548,
+        "mrr": 0.316
+      },
+      "strict": {
+        "hit@1": 0.242,
+        "hit@3": 0.419,
+        "hit@5": 0.419,
+        "hit@10": 0.484,
+        "mrr": 0.309
+      },
+      "reason_code@1": 0.242,
+      "breakdown": {
+        "network=None": {
+          "n": 1,
+          "family_hit@5": 1.0,
+          "strict_hit@5": 1.0,
+          "strict_mrr": 1.0
+        },
+        "network=mastercard": {
+          "n": 29,
+          "family_hit@5": 0.448,
+          "strict_hit@5": 0.448,
+          "strict_mrr": 0.301
+        },
+        "network=visa": {
+          "n": 32,
+          "family_hit@5": 0.375,
+          "strict_hit@5": 0.375,
+          "strict_mrr": 0.295
+        },
+        "style=described": {
+          "n": 57,
+          "family_hit@5": 0.368,
+          "strict_hit@5": 0.368,
+          "strict_mrr": 0.272
+        },
+        "style=explicit": {
+          "n": 5,
+          "family_hit@5": 1.0,
+          "strict_hit@5": 1.0,
+          "strict_mrr": 0.733
+        },
+        "author=claude": {
+          "n": 11,
+          "family_hit@5": 0.818,
+          "strict_hit@5": 0.818,
+          "strict_mrr": 0.697
+        },
+        "author=owner": {
+          "n": 51,
+          "family_hit@5": 0.333,
+          "strict_hit@5": 0.333,
+          "strict_mrr": 0.225
+        },
+        "network_named=named": {
+          "n": 11,
+          "family_hit@5": 0.818,
+          "strict_hit@5": 0.818,
+          "strict_mrr": 0.697
+        },
+        "network_named=not named": {
+          "n": 51,
+          "family_hit@5": 0.333,
+          "strict_hit@5": 0.333,
+          "strict_mrr": 0.225
+        }
+      }
+    },
+    "oracle": {
+      "n": 62,
+      "family": {
+        "hit@1": 0.435,
+        "hit@3": 0.645,
+        "hit@5": 0.645,
+        "hit@10": 0.742,
+        "mrr": 0.518
+      },
+      "strict": {
+        "hit@1": 0.435,
+        "hit@3": 0.645,
+        "hit@5": 0.645,
+        "hit@10": 0.661,
+        "mrr": 0.507
+      },
+      "reason_code@1": 0.435,
+      "breakdown": {
+        "network=None": {
+          "n": 1,
+          "family_hit@5": 1.0,
+          "strict_hit@5": 1.0,
+          "strict_mrr": 1.0
+        },
+        "network=mastercard": {
+          "n": 29,
+          "family_hit@5": 0.552,
+          "strict_hit@5": 0.552,
+          "strict_mrr": 0.395
+        },
+        "network=visa": {
+          "n": 32,
+          "family_hit@5": 0.719,
+          "strict_hit@5": 0.719,
+          "strict_mrr": 0.594
+        },
+        "style=described": {
+          "n": 57,
+          "family_hit@5": 0.614,
+          "strict_hit@5": 0.614,
+          "strict_mrr": 0.487
+        },
+        "style=explicit": {
+          "n": 5,
+          "family_hit@5": 1.0,
+          "strict_hit@5": 1.0,
+          "strict_mrr": 0.733
+        },
+        "author=claude": {
+          "n": 11,
+          "family_hit@5": 0.818,
+          "strict_hit@5": 0.818,
+          "strict_mrr": 0.697
+        },
+        "author=owner": {
+          "n": 51,
+          "family_hit@5": 0.608,
+          "strict_hit@5": 0.608,
+          "strict_mrr": 0.466
+        },
+        "network_named=named": {
+          "n": 11,
+          "family_hit@5": 0.818,
+          "strict_hit@5": 0.818,
+          "strict_mrr": 0.697
+        },
+        "network_named=not named": {
+          "n": 51,
+          "family_hit@5": 0.608,
+          "strict_hit@5": 0.608,
+          "strict_mrr": 0.466
+        }
+      }
+    }
+  },
+  "abstain_preview": {
+    "in_scope_top1": {
+      "min": 0.655,
+      "median": 0.729,
+      "max": 0.891
+    },
+    "abstain_top1": {
+      "min": 0.657,
+      "median": 0.746,
+      "max": 0.803
+    }
+  }
+}
